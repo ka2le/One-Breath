@@ -1,0 +1,58 @@
+package dev.kalle.onebreath
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.DayOfWeek
+import java.time.temporal.ChronoUnit
+
+/** Independent rules; no session timestamps or reminder-delivery timeline. */
+data class MeditationReminder(
+    val id: String,
+    val days: Int = 0,
+    val hour: Int = 20,
+    val minute: Int = 0,
+    val enabled: Boolean = true,
+    /** ISO weekday numbers (Monday=1); legacy rules default to every day. */
+    val weekdays: Set<Int> = (1..7).toSet(),
+)
+
+fun missedMeditationDays(today: LocalDate, lastCompleted: LocalDate?, trackingSince: LocalDate): Int =
+    ChronoUnit.DAYS.between(lastCompleted ?: trackingSince, today).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+fun reminderEligible(rule: MeditationReminder, today: LocalDate, lastCompleted: LocalDate?, trackingSince: LocalDate): Boolean =
+    rule.enabled && today.dayOfWeek.value in normalizedReminderWeekdays(rule.weekdays) && lastCompleted != today && (lastCompleted == null || lastCompleted < today) &&
+        missedMeditationDays(today, lastCompleted, trackingSince) >= rule.days
+
+/** Calendar time, not 24-hour durations: DST gaps move forward; overlaps use the first occurrence. */
+fun nextReminderTime(rule: MeditationReminder, now: Instant, zone: ZoneId, considered: LocalDate? = null): Instant {
+    var day = now.atZone(zone).toLocalDate()
+    if (considered != null && considered >= day) day = considered.plusDays(1)
+    val time = LocalTime.of(rule.hour.coerceIn(0, 23), rule.minute.coerceIn(0, 59))
+    val weekdays = normalizedReminderWeekdays(rule.weekdays)
+    repeat(8) {
+        val next = day.atTime(time).atZone(zone).toInstant()
+        if (day.dayOfWeek.value in weekdays && next > now) return next
+        day = day.plusDays(1)
+    }
+    error("Reminder must have at least one weekday")
+}
+
+/** Missing/invalid saved sets recover to the legacy daily schedule. Never feed an empty set to alarms. */
+fun normalizedReminderWeekdays(days: Set<Int>): Set<Int> = days.filter { it in 1..7 }.toSet().ifEmpty { (1..7).toSet() }
+
+fun reminderWeekdayLabel(day: DayOfWeek): String = day.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+
+fun reminderWeekdaysSummary(weekdays: Set<Int>): String = when (weekdays) {
+    (1..7).toSet() -> "Every day"
+    (1..5).toSet() -> "Weekdays"
+    setOf(6, 7) -> "Weekends"
+    else -> weekdays.sorted().joinToString(" · ") { reminderWeekdayLabel(DayOfWeek.of(it)) }
+}
+
+fun meditationReminderText(days: Int, hasCompletion: Boolean): String = when {
+    days == 0 -> "No meditation completed today."
+    hasCompletion -> "It's been $days ${if (days == 1) "day" else "days"} since your last meditation."
+    else -> "It's been $days ${if (days == 1) "day" else "days"} without a completed meditation."
+}

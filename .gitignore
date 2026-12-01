@@ -1,0 +1,25 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+.tools/
+.signing/
+dist/
+*.iml
+
+# Local design iterations, device checks and development notes
+/.codex-attachments/
+/.kotlin/
+/artifacts/
+/Claude outputs/
+/design/
+/verification/
+/AGENTS.md
+/PLAN.md
+/README.md
+/docs/*.md
+/tools/
+*.keystore
+*.jks
+desktop.ini
+.folder.ico

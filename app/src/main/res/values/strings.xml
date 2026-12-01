@@ -1,0 +1,21 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="block_all_message">Its all blocked</string>
+    <string name="block_all_keep">Keep Blocking</string>
+    <string name="block_all_remove">Remove Block</string>
+    <string name="pause_open_app">Open App</string>
+    <string name="pause_break_streak" tools:ignore="PluralsCandidate">Break %1$d day Streak</string>
+    <string name="pause_today_count">Today: %1$d/%2$d</string>
+    <string name="pause_maximum_reached">Maximum reached</string>
+    <string name="repeat_ignore_remaining">Ignore pauses for %1$s %2$s</string>
+    <plurals name="repeat_ignore_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="repeat_ignore_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="task_progress">%1$d/%2$d</string>
+    <string name="task_progress_retry">%1$d/%2$d · Try again</string>
+    <string name="task_question">%1$s =</string>
+</resources>
