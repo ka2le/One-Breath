@@ -91,6 +91,7 @@ fun BreathApp(meditationRequest: Int = 0) {
     var blockAllRemaining by remember { mutableLongStateOf(store.blockAllRemaining()) }
     val minutes by store.duration.collectAsStateWithLifecycle()
     val guidedAudioId by store.guidedAudioId.collectAsStateWithLifecycle()
+    val mixItUp by store.mixItUp.collectAsStateWithLifecycle()
     val meditationPresets by store.presets.collectAsStateWithLifecycle()
     val editingPreset by store.editingPreset.collectAsStateWithLifecycle()
     val interval by store.intervalSeconds.collectAsStateWithLifecycle()
@@ -199,7 +200,7 @@ fun BreathApp(meditationRequest: Int = 0) {
                         onPreset=store::duration,onStart=::startTimer,
                         onPause={ MeditationService.command(context,MeditationService.PAUSE) },
                         onStop={ MeditationService.command(context,MeditationService.STOP) },failure=timerFailure,
-                        onFailureDetails={sheet="timer_status"})
+                        onFailureDetails={sheet="timer_status"},mixItUp=mixItUp,onMixItUp={store.mixItUp(it)})
                     }
                 }
             }
@@ -310,7 +311,7 @@ fun BreathApp(meditationRequest: Int = 0) {
                     Text(if(Build.VERSION.SDK_INT>=33)
                         "Only enabling reminders asks for notification permission. Without it, timer and app-pause notices stay hidden. With it, use the Timer notifications and App-pause notifications shortcuts in About reminders to hide those categories in Android settings while keeping reminders. Android may still show One Breath in active apps while pauses or a timer are running. Stop them here or through Android’s active apps control."
                         else "To hide notifications, turn them off in Notifications in settings. Pauses and the timer keep running; use this app to stop them.",color=Quiet,lineHeight=23.sp)
-                    Text("Guided meditation will come later.",color=Quiet,fontSize=14.sp)
+                    Text("Breath and Body Scan are ten-minute local recordings in the preset list. Breath's Mix it up varies its openings and middle order for each new session. Pause and Resume keep the same session. Both use a double cue before and after the recording, with no interval bells.",color=Quiet,fontSize=14.sp)
                 }
             }
         }
@@ -593,7 +594,7 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
 @Composable
 private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,recording: GuidedRecording?,presetName: String?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
     onPreset: (Int) -> Unit,onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,
-    failure: ServiceFailure?,onFailureDetails: () -> Unit) {
+    failure: ServiceFailure?,onFailureDetails: () -> Unit,mixItUp: Boolean,onMixItUp: (Boolean) -> Unit) {
     val activity=LocalActivity.current
     DisposableEffect(activity) {
         val previous=activity?.volumeControlStream
@@ -630,6 +631,16 @@ private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,re
             }
         }
         ChimeChoice(minutes,intervalDisplay,enabled=!active,onChoose=onInterval,onChimes=onChimes)
+        }
+        if(recording?.id == GuidedMeditations.first.id) {
+            Row(Modifier.heightIn(min=48.dp).toggleable(value=mixItUp,enabled=!active,
+                role=Role.Checkbox,onValueChange=onMixItUp).semantics {
+                    if(active) stateDescription="Stop meditation to change the next session"
+                }.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                Checkbox(checked=mixItUp,onCheckedChange=null,enabled=!active,
+                    colors=CheckboxDefaults.colors(checkedColor=Sage,uncheckedColor=Quiet,checkmarkColor=Ink))
+                Text("Mix it up",Modifier.padding(start=8.dp),color=if(active) Quiet else Paper,fontSize=14.sp)
+            }
         }
         Spacer(Modifier.height(16.dp))
     }

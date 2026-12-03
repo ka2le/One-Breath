@@ -36,7 +36,9 @@ class BreathChecks : Instrumentation() {
     private var guidedOnly = false
     private var guidedCompact = false
     private var contextOnly = false
+    private var guidedLibrary = false
     override fun onCreate(arguments: Bundle?) {
+        guidedLibrary = arguments?.getString("checks") == "guided_library"
         contextOnly = arguments?.getString("checks") == "context"
         reviewOnly = arguments?.getString("checks") == "review"
         guidedCompact = arguments?.getString("checks") == "guided_compact"
@@ -62,10 +64,10 @@ class BreathChecks : Instrumentation() {
         var resultCode=Activity.RESULT_OK
         var resultText=""
         try {
-            if (contextOnly) {
+            if (guidedLibrary || guidedOnly) {
+                resultText = GuidedLibraryChecks(this).run()
+            } else if (contextOnly) {
                 resultText = ContextChecks(this).run()
-            } else if (guidedOnly) {
-                resultText = GuidedChecks(this, guidedCompact).run()
             } else if (reviewOnly) {
                 resultText = ReviewChecks(this).run()
             } else if (linkedOnly) {

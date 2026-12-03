@@ -4,13 +4,15 @@ package dev.kalle.onebreath
 data class GuidedRecording(val id: String, val title: String, val durationMs: Long)
 
 object GuidedMeditations {
-    val first = GuidedRecording("guided-meditation", "Guided Meditation", 648_734L)
-    fun find(id: String?) = first.takeIf { it.id == id }
+    // Keep the original recording identity so saved/renamed presets migrate in place.
+    val first = GuidedRecording("guided-meditation", "Breath", 600_000L)
+    val bodyScan = GuidedRecording("body-scan", "Body Scan", 600_000L)
+    fun find(id: String?) = listOf(first, bodyScan).firstOrNull { it.id == id }
 }
 
-fun guidedConfiguration() = MeditationConfiguration(11, 0,
+fun guidedConfiguration(recording: GuidedRecording = GuidedMeditations.first) = MeditationConfiguration(10, 0,
     ChimeEvent.entries.associateWith { event -> ChimeCue(if(event == ChimeEvent.INTERVAL) ChimeSound.OFF else ChimeSound.DOUBLE) },
-    GuidedMeditations.first.id)
+    recording.id)
 
 /** The user's captured 1 December setup, used only when there are no existing timer settings. */
 fun initialTimerConfiguration() = MeditationConfiguration(10, 60, mapOf(

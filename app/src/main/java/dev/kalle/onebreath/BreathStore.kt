@@ -121,6 +121,8 @@ class BreathStore(private val context: Context) {
     private val freshTimer = !preferences.contains("minutes") && !preferences.contains("queue:start") && !preferences.contains("sound:start")
     private val _guidedAudioId = MutableStateFlow(GuidedMeditations.find(preferences.getString("guided_audio", null))?.id)
     val guidedAudioId = _guidedAudioId.asStateFlow()
+    private val _mixItUp = MutableStateFlow(preferences.getBoolean("guided_mix", false) && _guidedAudioId.value == GuidedMeditations.first.id)
+    val mixItUp = _mixItUp.asStateFlow()
     private val _duration = MutableStateFlow(preferences.getInt("minutes", initialTimerConfiguration().minutes))
     val duration = _duration.asStateFlow()
     private val _intervalSeconds = MutableStateFlow(snapChime(when {
@@ -136,12 +138,16 @@ class BreathStore(private val context: Context) {
     val chimes = _chimes.asStateFlow()
     private val _presets = MutableStateFlow(run {
         val saved = decodePresets(preferences.getString("meditation_presets", null))
-        if(preferences.getBoolean("guided_presets_seeded", false)) saved else {
-            val seeded = saved.savePreset("default-timer", "Default", currentConfiguration())
-                .savePreset("guided-meditation", "Guided Meditation", guidedConfiguration())
-            preferences.edit { putString("meditation_presets", encodePresets(seeded)); putBoolean("guided_presets_seeded", true) }
-            seeded
+        val seeded = if(preferences.getBoolean("guided_presets_seeded", false)) saved else
+            saved.savePreset("default-timer", "Default", currentConfiguration())
+                .savePreset("guided-meditation", "Breath", guidedConfiguration())
+        val upgraded = if(preferences.getBoolean("guided_catalog_v3", false)) seeded else
+            seeded.map { if(it.id == "guided-meditation" && it.name == "Guided Meditation") it.copy(name = "Breath") else it }
+                .savePreset("body-scan", "Body Scan", guidedConfiguration(GuidedMeditations.bodyScan))
+        if(upgraded != saved || !preferences.getBoolean("guided_catalog_v3", false)) preferences.edit {
+            putString("meditation_presets", encodePresets(upgraded)); putBoolean("guided_presets_seeded", true); putBoolean("guided_catalog_v3", true)
         }
+        upgraded
     })
     val presets = _presets.asStateFlow()
     private val _presetDeletion = MutableStateFlow<PresetDeletion?>(null)
@@ -158,7 +164,13 @@ class BreathStore(private val context: Context) {
     }
     private val _editingPreset = MutableStateFlow(preferences.getString("editing_preset", null)?.takeIf { id -> _presets.value.any { it.id == id } })
     val editingPreset = _editingPreset.asStateFlow()
-    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value).normalized()
+    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value, _mixItUp.value).normalized()
+    fun mixItUp(value: Boolean): Boolean {
+        if(_guidedAudioId.value != GuidedMeditations.first.id || _timer.value.status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) return false
+        _mixItUp.value = value
+        preferences.edit { putBoolean("guided_mix", value) }
+        return true
+    }
     fun readySession() = currentConfiguration().let { TimerSession(durationMs = it.durationMs, guidedAudioId = it.guidedAudioId) }
     fun renamePreset(id: String, name: String): Boolean {
         if(name.isBlank() || _presets.value.none { it.id == id }) return false
@@ -200,6 +212,7 @@ class BreathStore(private val context: Context) {
         preferences.edit {
             putInt("minutes", value.minutes); putInt("interval_seconds", value.intervalSeconds)
             putString("guided_audio", value.guidedAudioId)
+            putBoolean("guided_mix", value.mixItUp)
             value.cues.forEach { (event, cue) ->
                 putString("queue:${event.key}", cue.entryKeys); putString("sound:${event.key}", cue.soundKeys)
                 putString("vibration:${event.key}", cue.vibration.key)
@@ -210,6 +223,7 @@ class BreathStore(private val context: Context) {
         }
         _duration.value = value.minutes; _intervalSeconds.value = value.intervalSeconds; _chimes.value = value.cues
         _guidedAudioId.value = value.guidedAudioId
+        _mixItUp.value = value.mixItUp
         _editingPreset.value = id; _timer.value = ready
         return true
     }
@@ -517,6 +531,7 @@ class BreathStore(private val context: Context) {
     fun enable(value: Boolean) { preferences.edit().putBoolean("enabled", value).apply(); _enabled.value = value }
     fun duration(value: Int) {
         _guidedAudioId.value = null
+        _mixItUp.value = false
         preferences.edit { remove("guided_audio") }
         val nextInterval=resizeChime(_intervalSeconds.value,_duration.value,value)
         _duration.value = value.coerceIn(1, 180)
@@ -557,6 +572,7 @@ class BreathStore(private val context: Context) {
             .putLong("last_chime", value.lastChime).putString("status", value.status.name)
             .putInt("boot", boot)
             .putString("session_audio", value.guidedAudioId).putBoolean("waiting_audio", value.waitingForAudio)
+            .putString("session_mix_plan", value.guidedMixPlan)
         writeHistory(editor)
     }
     private fun restore(): TimerSession {
@@ -564,10 +580,13 @@ class BreathStore(private val context: Context) {
         if (preferences.getInt("boot", -1) != boot) return readySession()
         val waiting = preferences.getBoolean("waiting_audio", false)
         val audio = GuidedMeditations.find(preferences.getString("session_audio", null))?.id
+        val oldRecording = audio != null && preferences.getLong("total", 600_000) != 600_000L
+        if(oldRecording) return TimerSession(durationMs = 600_000, guidedAudioId = audio,
+            status = if(status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) TimerStatus.PAUSED else TimerStatus.IDLE)
         return TimerSession(preferences.getLong("total", 600_000), preferences.getLong("remaining", 600_000),
             preferences.getLong("deadline", 0), preferences.getLong("chime_ms", 0),
             preferences.getLong("last_chime", 0), if((waiting || audio != null) && status == TimerStatus.RUNNING) TimerStatus.PAUSED else status,
-            audio)
+            audio, guidedMixPlan = preferences.getString("session_mix_plan", null).takeIf { audio == GuidedMeditations.first.id })
     }
 }
 

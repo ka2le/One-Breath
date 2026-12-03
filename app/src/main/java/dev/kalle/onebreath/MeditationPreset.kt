@@ -5,7 +5,8 @@ data class MeditationConfiguration(
     val minutes: Int,
     val intervalSeconds: Int,
     val cues: Map<ChimeEvent, ChimeCue>,
-    val guidedAudioId: String? = null
+    val guidedAudioId: String? = null,
+    val mixItUp: Boolean = false
 ) {
     val durationMs: Long get() = GuidedMeditations.find(guidedAudioId)?.durationMs ?: minutes * 60_000L
     fun normalized(): MeditationConfiguration {
@@ -14,8 +15,9 @@ data class MeditationConfiguration(
         return MeditationConfiguration(duration, if(recording != null) 0 else snapChime(intervalSeconds, duration),
             ChimeEvent.entries.associateWith { event ->
                 if(recording != null && event == ChimeEvent.INTERVAL) ChimeCue(ChimeSound.OFF)
+                else if(recording != null) ChimeCue(ChimeSound.DOUBLE)
                 else ChimeCue((cues[event] ?: defaultCue(event)).entries.filterNot { it.silent }.toList())
-            }, recording?.id)
+            }, recording?.id, mixItUp && recording?.id == GuidedMeditations.first.id)
     }
 }
 

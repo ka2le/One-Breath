@@ -75,7 +75,8 @@ class MeditationService : Service() {
                 val interval = if(configuration.guidedAudioId != null) 0 else snapChime(intent.getIntExtra("interval_seconds", configuration.intervalSeconds), minutes)
                 val duration = if(configuration.guidedAudioId != null) configuration.durationMs else minutes * 60_000L
                 store.session(TimerSession(durationMs = duration, intervalMs = interval * 1000L,
-                    guidedAudioId = configuration.guidedAudioId).start(now).copy(waitingForAudio = configuration.guidedAudioId != null))
+                    guidedAudioId = configuration.guidedAudioId,
+                    guidedMixPlan = if(configuration.mixItUp) GuidedMix.choose() else null).start(now).copy(waitingForAudio = configuration.guidedAudioId != null))
             }
             RESUME -> if(store.timer.value.status == TimerStatus.PAUSED) {
                 store.session(store.timer.value.start(now).copy(waitingForAudio = store.timer.value.guidedAudioId != null))
@@ -105,12 +106,13 @@ class MeditationService : Service() {
         }
         releaseWakeLock(); _failure.value = null
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "1Breath:meditation").apply {
-            acquire((store.timer.value.remainingMs + 10_000).coerceIn(10_000, 10_810_000))
+            val preparationAllowance = if(store.timer.value.guidedAudioId != null) 40_000L else 10_000L
+            acquire((store.timer.value.remainingMs + preparationAllowance).coerceIn(10_000, 10_810_000))
         }
         notificationSecond = -1
         val session = store.timer.value
         if(session.guidedAudioId != null) {
-            val prepared = narration.prepare(session.guidedAudioId, session.durationMs - session.remainingMs) {
+            val prepared = narration.prepare(session.guidedAudioId, session.durationMs - session.remainingMs, session.guidedMixPlan) {
                 fun begin() {
                     if(store.timer.value.status == TimerStatus.RUNNING && narration.available) {
                         if(narration.start()) {
@@ -119,7 +121,7 @@ class MeditationService : Service() {
                         } else failNarration()
                     }
                 }
-                if(action == START) feedback.play(store.nextChime(ChimeEvent.START)) { begin() } else begin()
+                if(action == START) feedback.play(ChimeCue(ChimeSound.DOUBLE)) { begin() } else begin()
             }
             if(!prepared) failNarration()
         } else {
@@ -158,7 +160,7 @@ class MeditationService : Service() {
             Intent(this, MeditationService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_breath)
             .setContentTitle(timeLabel(store.timer.value.remainingMs))
-            .setContentText(if(store.timer.value.guidedAudioId != null) GuidedMeditations.first.title else "Meditation")
+            .setContentText(GuidedMeditations.find(store.timer.value.guidedAudioId)?.title ?: "Meditation")
             .setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(if(Build.VERSION.SDK_INT >= 31) Notification.CATEGORY_STOPWATCH else Notification.CATEGORY_ALARM)
             .addAction(Notification.Action.Builder(null, "Pause", action(PAUSE, 1)).build())
@@ -167,7 +169,9 @@ class MeditationService : Service() {
     private fun chime(event: ChimeEvent) = feedback.play(store.nextChime(event))
     private fun finishSession() {
         narration.release(); releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE)
-        feedback.play(store.nextChime(ChimeEvent.END)) { if(store.timer.value.status != TimerStatus.RUNNING) stopSelf() }
+        feedback.play(if(store.timer.value.guidedAudioId != null) ChimeCue(ChimeSound.DOUBLE) else store.nextChime(ChimeEvent.END)) {
+            if(store.timer.value.status != TimerStatus.RUNNING) stopSelf()
+        }
     }
     private fun releaseWakeLock() { wakeLock?.let { if(it.isHeld) it.release() }; wakeLock = null }
     private fun stopQuietly() { releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }

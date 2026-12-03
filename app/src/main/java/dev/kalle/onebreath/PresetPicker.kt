@@ -35,7 +35,8 @@ fun PresetPicker(store: BreathStore, onDismiss: () -> Unit) {
     val cues by store.chimes.collectAsStateWithLifecycle()
     val timer by store.timer.collectAsStateWithLifecycle()
     val guided by store.guidedAudioId.collectAsStateWithLifecycle()
-    val current = MeditationConfiguration(minutes, interval, cues, guided).normalized()
+    val mixItUp by store.mixItUp.collectAsStateWithLifecycle()
+    val current = MeditationConfiguration(minutes, interval, cues, guided, mixItUp).normalized()
     val active = timer.status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)
     var naming by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -63,7 +64,7 @@ fun PresetPicker(store: BreathStore, onDismiss: () -> Unit) {
                 info -> Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Presets are optional snapshots of duration, interval and all Start, Interval and End sounds and vibrations. Your normal settings and Play work without a preset.", lineHeight = 24.sp)
                     Text("Tap a preset name to rename it in place. Names save as you type. Tap its duration or arrow to load it into your usual controls. Edit there, then return here and use Save changes beside that preset to replace its settings. Save current as preset makes another copy.", color = Quiet, lineHeight = 24.sp)
-                    Text("Guided Meditation plays the full local recording with a double chime before and after it and no interval chimes. Its length follows the recording. Default keeps your timer setup.", color = Quiet, lineHeight = 24.sp)
+                    Text("Breath and Body Scan are ten-minute local recordings with a double chime before and after and no interval chimes. Breath's Mix it up changes openings and middle order for the next new session; Pause and Resume keep its choices. Body Scan follows your body from feet to head. Default keeps your timer setup.", color = Quiet, lineHeight = 24.sp)
                     Text("Loading never starts meditation and is unavailable while a session is running or paused. Cue rotation restarts from the first entry when loaded. Deleting a preset leaves your current settings unchanged.", color = Quiet, lineHeight = 24.sp)
                     Text("Undo restores the most recently deleted snapshot without loading it. It stays available until used, dismissed, replaced by another deletion or the app process ends.", color = Quiet, lineHeight = 24.sp)
                 }

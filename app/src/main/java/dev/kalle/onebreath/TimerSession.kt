@@ -10,7 +10,8 @@ data class TimerSession(
     val lastChime: Long = 0,
     val status: TimerStatus = TimerStatus.IDLE,
     val guidedAudioId: String? = null,
-    val waitingForAudio: Boolean = false
+    val waitingForAudio: Boolean = false,
+    val guidedMixPlan: String? = null
 ) {
     fun start(now: Long) = copy(deadlineMs = now + remainingMs, status = TimerStatus.RUNNING, waitingForAudio = false)
     fun pause(now: Long): TimerSession {

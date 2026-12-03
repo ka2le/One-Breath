@@ -1,0 +1,206 @@
+{
+  "source": "Approved Breath v3 and Body Scan A, December 2026",
+  "processing": "Final pace/gain already applied. Copies unchanged; all inserted gaps must be digital silence.",
+  "fixed": [
+    {
+      "resource": "guided_meditation.mp3",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\previews\\breath-variety-v3-default-a-10min.mp3",
+      "sha256": "87e486dadfa8ef8a88d5f6b531bf8fdacacffeb1143d89e5d79fb92625b69362",
+      "duration_ms": 600000
+    },
+    {
+      "resource": "body_scan.mp3",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\previews\\body-scan-default-a-10min.mp3",
+      "sha256": "628afac8ba79d2fc88ebe7f3d8f89062e338489464da62c4b7e6e1734a9219f5",
+      "duration_ms": 600000
+    }
+  ],
+  "phrases": [
+    {
+      "id": "arrive-choose--opening-a",
+      "frames": 432339,
+      "sha256": "34974efcad2881fe00968e09a21690b183cae68a4ef55c7145844a6fb6d7c3ba",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\arrive-choose--opening-a.wav"
+    },
+    {
+      "id": "arrive-choose--opening-b",
+      "frames": 325017,
+      "sha256": "4d75d05679c785db810123e6c5d7cf80035170caacf1b4368c2681eed260f2c9",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\arrive-choose--opening-b.wav"
+    },
+    {
+      "id": "arrive-choose--shared-choice",
+      "frames": 403101,
+      "sha256": "2dd337667cec569e426f5056bc9e202db5efb404f0202df499c8a2457a4e23b3",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\arrive-choose--shared-choice.wav"
+    },
+    {
+      "id": "whole-cycle--opening-a",
+      "frames": 154350,
+      "sha256": "6475dc9e0bafc0c24a5b86a7e12aff811333b5e621eb6861e5807e920f290cd4",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\whole-cycle--opening-a.wav"
+    },
+    {
+      "id": "whole-cycle--opening-b",
+      "frames": 225889,
+      "sha256": "e4ec95ffb29975e919595e389b672b7ba0e09f2a29677ffbaf8a0b0b9a0890c8",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\whole-cycle--opening-b.wav"
+    },
+    {
+      "id": "whole-cycle--shared",
+      "frames": 366912,
+      "sha256": "63925b0b0cc1e74838f565507caeb919100ce8aaebbaecc9d0464317bfb60a93",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\whole-cycle--shared.wav"
+    },
+    {
+      "id": "thoughts-return--opening-a",
+      "frames": 356126,
+      "sha256": "49350377645a9f7b57656a79acc702360ca7514989ce00765cf45dd19808d074",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\thoughts-return--opening-a.wav"
+    },
+    {
+      "id": "thoughts-return--opening-b",
+      "frames": 311787,
+      "sha256": "bdde7df95467fbe1cefc2cdc2f6fc5ced4c1985bf990914fc96bba22ed504f77",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\thoughts-return--opening-b.wav"
+    },
+    {
+      "id": "thoughts-return--shared",
+      "frames": 465696,
+      "sha256": "0d49a51101562e9eebc4a66eeea783bcf589e2b2edc9060b02deb240ff5a8199",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\thoughts-return--shared.wav"
+    },
+    {
+      "id": "details-place--opening-a",
+      "frames": 270774,
+      "sha256": "d0c42ac1cf94f81c5aff1223b70f283b21c1cb9646cb04d8d3070f0def6fc4ff",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\details-place--opening-a.wav"
+    },
+    {
+      "id": "details-place--opening-b",
+      "frames": 220278,
+      "sha256": "51c3fd31ab3d9974c31df44501cd0f80499dd00ac5a2a7e7eac0f0248c0fb05c",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\details-place--opening-b.wav"
+    },
+    {
+      "id": "details-place--shared-details",
+      "frames": 270273,
+      "sha256": "ab2a72d2a8cabc3df00d3731c65d62b28e0fb700259eeb1b590ff5873b177ff4",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\details-place--shared-details.wav"
+    },
+    {
+      "id": "details-place--shared-choice",
+      "frames": 532820,
+      "sha256": "5ebeb0ec15a8de8ef6f02c4b1490a3c780758bda1eafd4fb1e5594939c25f515",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\details-place--shared-choice.wav"
+    },
+    {
+      "id": "background-return--opening-a",
+      "frames": 274121,
+      "sha256": "3405e2452147dbf5135594c85ef673a021ee33bcbc18d6936e209baf3c21b306",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\background-return--opening-a.wav"
+    },
+    {
+      "id": "background-return--opening-b",
+      "frames": 264539,
+      "sha256": "c578273d3105fba684aa158ca8e2ff4faf2e4bd547ad7ec14ca7e5549bdb671d",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\background-return--opening-b.wav"
+    },
+    {
+      "id": "background-return--shared-1",
+      "frames": 337186,
+      "sha256": "911a8ae1a5c63f0e9d4b8c244b29b4e1c785fc7620e0df6b4513922f2684c58c",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\background-return--shared-1.wav"
+    },
+    {
+      "id": "breath-differences--opening-a",
+      "frames": 192717,
+      "sha256": "e916f8bb6a8d4180668a265a8b3fe46bcafcb701b859e2f169a6ed62d91eee9e",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\breath-differences--opening-a.wav"
+    },
+    {
+      "id": "breath-differences--opening-b",
+      "frames": 187425,
+      "sha256": "98c0398023cce2be4616464d5fe4457a7c6ebe0ee2febf57ffcee7cd30154e74",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\breath-differences--opening-b.wav"
+    },
+    {
+      "id": "breath-differences--shared-1",
+      "frames": 530523,
+      "sha256": "29e68974d384b654d4bc8fdc31d4e73517a02ddbc7458f09f2ed47065039aafe",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\breath-differences--shared-1.wav"
+    },
+    {
+      "id": "effort--opening-a",
+      "frames": 134505,
+      "sha256": "96e4daee5a33bc7df46fad221b26f9339f33529fa6a567f891c4d1eac0c7494a",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\effort--opening-a.wav"
+    },
+    {
+      "id": "effort--opening-b",
+      "frames": 101871,
+      "sha256": "ad527f7ec437dace899e84a8a400183fb940bb4ef7b9ccd68b7ec0d65eb53f4a",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\effort--opening-b.wav"
+    },
+    {
+      "id": "effort--shared",
+      "frames": 375732,
+      "sha256": "f031ce923a6a5c4b5c9c3227066afbf094843eb9babb3dd31ad5c9dcf761dec6",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\effort--shared.wav"
+    },
+    {
+      "id": "fresh-start--opening-a",
+      "frames": 305613,
+      "sha256": "02a443af747ff721267e9581802a5e5071ed1916c6bac38154c4b5b09a161e7c",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\fresh-start--opening-a.wav"
+    },
+    {
+      "id": "fresh-start--opening-b",
+      "frames": 179117,
+      "sha256": "317c0c9c0c89f6da21d36524070fe87f2ee94350603e182d0f4c28469af838d4",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\fresh-start--opening-b.wav"
+    },
+    {
+      "id": "fresh-sensation--shared",
+      "frames": 273960,
+      "sha256": "5278145b0efc0af9cd363eca65d46de171e2ea16f4135c5a5b305727960b623d",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\fresh-sensation--shared.wav"
+    },
+    {
+      "id": "finish-expanded--opening-a",
+      "frames": 127890,
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--opening-a.wav"
+    },
+    {
+      "id": "finish-expanded--opening-b",
+      "frames": 208466,
+      "sha256": "6bd8cda12bc80f0fbde4867cd3df18a753b57d9615e2b505ee8ef485728a6826",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--opening-b.wav"
+    },
+    {
+      "id": "finish-expanded--acknowledge",
+      "frames": 159201,
+      "sha256": "37f23c47345814f7206064a6f54d830cb4c9ccf9de491d3eac0658f637d46073",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--acknowledge.wav"
+    },
+    {
+      "id": "finish-expanded--over",
+      "frames": 154350,
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--over.wav"
+    },
+    {
+      "id": "finish-expanded--notice",
+      "frames": 125813,
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--notice.wav"
+    },
+    {
+      "id": "finish-expanded--day",
+      "frames": 163924,
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--day.wav"
+    }
+  ]
+}

@@ -6,9 +6,9 @@ import org.junit.Test
 class GuidedMeditationTest {
     @Test fun recordingDurationIsExactAndNotTheMinuteWheelValue() {
         val configuration = guidedConfiguration().normalized()
-        assertEquals(648_734L, configuration.durationMs)
-        assertNotEquals(configuration.minutes * 60_000L, configuration.durationMs)
-        assertEquals("10:49", timeLabel(configuration.durationMs))
+        assertEquals(600_000L, configuration.durationMs)
+        assertEquals(10, configuration.minutes)
+        assertEquals("10:00", timeLabel(configuration.durationMs))
         assertEquals(0, configuration.intervalSeconds)
         assertTrue(configuration.cues.getValue(ChimeEvent.INTERVAL).entries.isEmpty())
         assertEquals(ChimeSound.DOUBLE, configuration.cues.getValue(ChimeEvent.START).sound)
