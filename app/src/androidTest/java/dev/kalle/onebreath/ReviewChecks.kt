@@ -217,6 +217,7 @@ class ReviewChecks(private val runner: Instrumentation) {
         waitFor("blocking off") {!AppPauseService.running.value}
         check("blocking switch still turns off without clearing apps") {!store.enabled.value && store.selected.value.size == 3}
         tap("History"); tap("Week"); tap("Limits graph")
+        if(node("Today")!=null) tap("Today")
         check("today's known outcome is announced by the chart") {node("Daily limits chart")?.stateDescription?.toString()?.endsWith("Over limit") == true}
         screenshot("review-history-today")
         return "$passed One Breath review workflow checks passed\n"

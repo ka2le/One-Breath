@@ -21,6 +21,13 @@ data class MeditationConfiguration(
 
 data class MeditationPreset(val id: String, val name: String, val configuration: MeditationConfiguration)
 
+/** Only the latest deletion is recoverable; it contains no live editor/session state. */
+data class PresetDeletion(val preset: MeditationPreset, val index: Int) {
+    fun restoreInto(current: List<MeditationPreset>): List<MeditationPreset> =
+        if(current.any { it.id == preset.id }) current
+        else current.toMutableList().apply { add(index.coerceIn(0, size), preset) }
+}
+
 fun List<MeditationPreset>.savePreset(id: String, name: String, configuration: MeditationConfiguration): List<MeditationPreset> {
     val label = name.trim().take(80)
     if (id.isBlank() || label.isBlank()) return this

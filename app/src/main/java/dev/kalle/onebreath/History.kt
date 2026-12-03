@@ -4,6 +4,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** Preserve the investigated date when changing scale or crossing local midnight. */
+fun historyPeriodEnd(today: LocalDate, selected: LocalDate, count: Int): LocalDate {
+    require(count > 0)
+    val age = java.time.temporal.ChronoUnit.DAYS.between(selected, today).coerceAtLeast(0)
+    return today.minusDays((age / count) * count)
+}
+
 data class DayRecord(
     val meditationMs: Long = 0,
     val sessions: Int = 0,

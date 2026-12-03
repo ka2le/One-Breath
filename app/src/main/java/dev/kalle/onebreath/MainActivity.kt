@@ -176,7 +176,6 @@ fun BreathApp(meditationRequest: Int = 0) {
                         if(tab==0 && blockAllRemaining>0 && !monitoring) IconAction(Mark.INFO,"Blocking status") {sheet="blocking_status"}
                         if(tab==1) IconAction(Mark.INFO,"About history") { sheet="history_info" }
                         if(tab==2) {
-                            if(timerFailure!=null) IconAction(Mark.INFO,"Meditation could not start",color=OverAllowance) {sheet="timer_status"}
                             IconAction(Mark.PRESET,"Meditation presets") {sheet="presets"}
                         }
                         IconAction(Mark.SETTINGS,"Settings") { sheet="settings" }
@@ -199,7 +198,8 @@ fun BreathApp(meditationRequest: Int = 0) {
                         onTime={sheet="time"},onInterval=store::intervalSeconds,onChimes={sheet="chimes"},
                         onPreset=store::duration,onStart=::startTimer,
                         onPause={ MeditationService.command(context,MeditationService.PAUSE) },
-                        onStop={ MeditationService.command(context,MeditationService.STOP) })
+                        onStop={ MeditationService.command(context,MeditationService.STOP) },failure=timerFailure,
+                        onFailureDetails={sheet="timer_status"})
                     }
                 }
             }
@@ -499,15 +499,32 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
     fun save() { onChange(mode,allowed,window,repeatMax,repeatMinutes,task) }
     var reset by remember { mutableIntStateOf(0) }
     var pickingLinks by rememberSaveable(app.packageName) { mutableStateOf(false) }
+    var ruleHelp by rememberSaveable(app.packageName) { mutableStateOf(false) }
+    val ruleScroll=rememberScrollState()
     SettingsSheet(onDismissRequest=onDismiss) {
-        if(pickingLinks) {
+        if(ruleHelp) {
+            BackHandler { ruleHelp=false }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=28.dp).padding(bottom=24.dp),
+                verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                IconAction(Mark.BACK,"Back to app rule") {ruleHelp=false}
+                Text(if(repeat) "Repeat opens" else "Usage limits",color=Sage)
+                Text(if(repeat)
+                    "$repeatMax/$repeatMinutes means up to $repeatMax opens in a fixed $repeatMinutes-minute window. The first visit starts the window; later visits never extend it. The next open above the maximum pauses."
+                else "$allowed/$window means $allowed approved opens per day, with $window minutes unlocked after each approval. Reentry during that unlock adds no pause or count. An approved continuous visit stays open after expiry.",lineHeight=24.sp)
+                Text(if(repeat)
+                    "Open App, or completing Task unlock, marks the day over limit and ignores further pauses until that original window ends. Returns still count. Not now, Back and unfinished tasks grant nothing and preserve the streak."
+                else "At the daily allowance, the pause says Maximum reached. Open App remains available; approving above the allowance marks the day over limit. Not now and Back do not count. Counters reset at local midnight.",color=Quiet,lineHeight=24.sp)
+                Text("Task unlock",color=Sage)
+                Text("After Open App, answer five multiplication or exact-division questions correctly in a row. A mistake resets progress. Only completion unlocks the app. Leaving or pressing Back grants nothing; answers and progress are not saved.",color=Quiet,lineHeight=24.sp)
+            }
+        } else if(pickingLinks) {
             BackHandler { pickingLinks=false }
             val rule=if(repeat) "Repeat opens · $repeatMax/$repeatMinutes min" else "Usage limits · $allowed/day · $window min"
             LinkedAppsPicker(app,apps,selected,linked,linkGroups,rule,
                 linkOutcome={target -> if(repeat) null else linkGroups.link(app.packageName,target).usage(app.packageName,daily,allowed)},
                 onLink,onUnlink,onBack={pickingLinks=false})
         } else {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=28.dp).padding(bottom=24.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(ruleScroll).padding(horizontal=28.dp).padding(bottom=24.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Image(app.icon.asImageBitmap(),null,Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
@@ -515,6 +532,7 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
                     modifier=Modifier.semantics {stateDescription="${linked.size} ${if(linked.size==1) "app" else "linked apps"}"}) {pickingLinks=true}
                 if(linked.size>1) Text("${linked.size}",color=Quiet,fontSize=13.sp)
                 Spacer(Modifier.weight(1f))
+                IconAction(Mark.INFO,"About app rules") {ruleHelp=true}
                 TextButton(onClick=onRemove,modifier=Modifier.heightIn(min=48.dp)) {
                     Text("Remove",color=OverAllowance)
                 }
@@ -574,7 +592,8 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
 
 @Composable
 private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,recording: GuidedRecording?,presetName: String?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
-    onPreset: (Int) -> Unit,onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit) {
+    onPreset: (Int) -> Unit,onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,
+    failure: ServiceFailure?,onFailureDetails: () -> Unit) {
     val activity=LocalActivity.current
     DisposableEffect(activity) {
         val previous=activity?.volumeControlStream
@@ -589,6 +608,15 @@ private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,re
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val side=minOf(maxWidth,maxHeight,360.dp)
             TimerFace(session,recording?.durationMs ?: minutes * 60_000L,intervalDisplay,onTime,onStart,onPause,onStop,Modifier.size(side),timeEditable=recording==null)
+        }
+        if(failure != null) {
+            Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
+                Text(failure.explanation,color=OverAllowance,fontSize=14.sp,lineHeight=20.sp,textAlign=TextAlign.Center)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick=onStart,modifier=Modifier.heightIn(min=48.dp)) {Text(if(session.status==TimerStatus.PAUSED) "Resume" else "Retry")}
+                    IconAction(Mark.INFO,"Meditation status",onClick=onFailureDetails)
+                }
+            }
         }
         if(recording == null) {
         Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {

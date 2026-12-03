@@ -43,9 +43,8 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
     val owner=LocalLifecycleOwner.current
     var today by remember { mutableStateOf(LocalDate.now()) }
     var month by rememberSaveable { mutableStateOf(false) }
-    var offset by rememberSaveable { mutableIntStateOf(0) }
     var metricIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedIndex by rememberSaveable { mutableIntStateOf(6) }
+    var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var usageFailed by remember { mutableStateOf(false) }
     LaunchedEffect(owner,usageReady) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -62,7 +61,8 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
         }
     }
     val count=if(month) 30 else 7
-    val end=today.minusDays(offset.toLong()*count)
+    val selectedDay=LocalDate.ofEpochDay(selectedEpochDay).coerceAtMost(today)
+    val end=historyPeriodEnd(today,selectedDay,count)
     val start=end.minusDays(count-1L)
     val days=List(count) {start.plusDays(it.toLong())}
     val metric=HistoryMetric.entries[metricIndex]
@@ -76,7 +76,8 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
     }
     val values=days.map(::value)
     val delta=periodDelta(values,days.map {value(it.minusDays(count.toLong()))})
-    val index=selectedIndex.coerceIn(0,count-1)
+    val index=java.time.temporal.ChronoUnit.DAYS.between(start,selectedDay).toInt().coerceIn(0,count-1)
+    fun selectIndex(value: Int) { selectedEpochDay=days[value.coerceIn(0,count-1)].toEpochDay() }
     val day=days[index]
     val dayRecord=history[day]
     val limitStatuses=days.map {limitDayStatus(it,today,history[it])}
@@ -96,17 +97,18 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(4.dp)) {
             listOf(false to "Week",true to "Month").forEach { (isMonth,label) ->
                 Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(20.dp)).background(if(month==isMonth) Sage.copy(alpha=.13f) else Color.Transparent)
-                    .selectable(month==isMonth,role=Role.Tab) {month=isMonth; offset=0; selectedIndex=if(isMonth) 29 else 6},contentAlignment=Alignment.Center) {
+                    .selectable(month==isMonth,role=Role.Tab) {month=isMonth},contentAlignment=Alignment.Center) {
                     Text(label,color=if(month==isMonth) Sage else Quiet)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            IconAction(Mark.BACK,"Previous period") {offset++; selectedIndex=count-1}
+            IconAction(Mark.BACK,"Previous period") {selectedEpochDay=end.minusDays(count.toLong()).toEpochDay()}
             Text("${start.format(dateFormat)} – ${end.format(dateFormat)}",Modifier.weight(1f),color=Quiet,
                 textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=14.sp)
-            IconButton(onClick={offset--; selectedIndex=count-1},enabled=offset>0,modifier=Modifier.size(48.dp).semantics {contentDescription="Next period"}) {
-                BreathIcon(Mark.ARROW,color=if(offset>0) Quiet else Line)
+            if(selectedDay != today) TextButton(onClick={selectedEpochDay=today.toEpochDay()},modifier=Modifier.heightIn(min=48.dp)) {Text("Today")}
+            IconButton(onClick={selectedEpochDay=end.plusDays(count.toLong()).coerceAtMost(today).toEpochDay()},enabled=end<today,modifier=Modifier.size(48.dp).semantics {contentDescription="Next period"}) {
+                BreathIcon(Mark.ARROW,color=if(end<today) Quiet else Line)
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -122,20 +124,23 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
         Surface(shape=RoundedCornerShape(24.dp),color=Panel,border=BorderStroke(1.dp,Line)) {
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(values.all {it==null}) "—" else if(metric==HistoryMetric.LIMITS) dayLabel(values.filterNotNull().sum().toInt()) else durationLabel(values.filterNotNull().sum()),
-                        Modifier.weight(1f),fontSize=26.sp,color=Paper)
+                    Column(Modifier.weight(1f)) {
+                        Text(if(values.all {it==null}) "—" else if(metric==HistoryMetric.LIMITS) dayLabel(values.filterNotNull().sum().toInt()) else durationLabel(values.filterNotNull().sum()),
+                            fontSize=26.sp,color=Paper)
+                        if(metric==HistoryMetric.USAGE) Text("${values.count {it!=null}}/$count days available",fontSize=12.sp,color=Quiet)
+                    }
                     Text(if(delta==null) "Δ —" else "Δ ${if(delta>0) "+" else ""}${delta.roundToInt()}%",fontSize=14.sp,color=Quiet)
                 }
                 Text("vs previous $count days",fontSize=12.sp,color=Quiet)
                 Canvas(Modifier.fillMaxWidth().height(150.dp)
-                    .pointerInput(days,metric) {detectTapGestures {selectedIndex=(it.x/size.width*count).toInt().coerceIn(0,count-1)}}
+                    .pointerInput(days,metric) {detectTapGestures {selectIndex((it.x/size.width*count).toInt())}}
                     .semantics {
                         contentDescription="Daily ${metric.label.lowercase()} chart"
                         stateDescription="${day.format(dateFormat)}: $detail"
                         progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..(count-1).toFloat(),count-2)
-                        setProgress {selectedIndex=it.roundToInt().coerceIn(0,count-1); true}
-                        customActions=listOf(CustomAccessibilityAction("Previous day") {selectedIndex=(index-1).coerceAtLeast(0);true},
-                            CustomAccessibilityAction("Next day") {selectedIndex=(index+1).coerceAtMost(count-1);true})
+                        setProgress {selectIndex(it.roundToInt()); true}
+                        customActions=listOf(CustomAccessibilityAction("Previous day") {selectIndex(index-1);true},
+                            CustomAccessibilityAction("Next day") {selectIndex(index+1);true})
                     }) {
                     val cell=size.width/count; val max=(values.filterNotNull().maxOrNull() ?: 1).coerceAtLeast(1).toFloat()
                     values.forEachIndexed { i,v ->
@@ -168,9 +173,8 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
             "Total opens" to "${history.values.sumOf {it.opens}}"))
         val usageValues=days.mapNotNull {history[it]?.appUsageMs}
         StatsCard(Mark.HISTORY,"App time · $count days",listOf(
-            "Total time" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()),
-            "Daily average" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()/usageValues.size),
-            "Days available" to "${usageValues.size}/$count"))
+            "Total time · ${usageValues.size}/$count days available" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()),
+            "Daily average" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()/usageValues.size)))
     }
 }
 

@@ -144,6 +144,18 @@ class BreathStore(private val context: Context) {
         }
     })
     val presets = _presets.asStateFlow()
+    private val _presetDeletion = MutableStateFlow<PresetDeletion?>(null)
+    val presetDeletion = _presetDeletion.asStateFlow()
+    fun dismissPresetUndo() { _presetDeletion.value = null }
+    fun undoPresetDeletion(): Boolean {
+        val deletion = _presetDeletion.value ?: return false
+        val next = deletion.restoreInto(_presets.value)
+        _presetDeletion.value = null
+        if(next == _presets.value) return false
+        preferences.edit { putString("meditation_presets", encodePresets(next)) }
+        _presets.value = next
+        return true
+    }
     private val _editingPreset = MutableStateFlow(preferences.getString("editing_preset", null)?.takeIf { id -> _presets.value.any { it.id == id } })
     val editingPreset = _editingPreset.asStateFlow()
     fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value).normalized()
@@ -164,6 +176,9 @@ class BreathStore(private val context: Context) {
         return true
     }
     fun removePreset(id: String) {
+        val index = _presets.value.indexOfFirst { it.id == id }
+        if(index < 0) return
+        _presetDeletion.value = PresetDeletion(_presets.value[index], index)
         val next = _presets.value.filterNot { it.id == id }
         preferences.edit {
             putString("meditation_presets", encodePresets(next))

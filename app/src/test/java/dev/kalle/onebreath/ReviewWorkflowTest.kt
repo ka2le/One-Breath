@@ -5,6 +5,38 @@ import org.junit.Test
 import java.time.LocalDate
 
 class ReviewWorkflowTest {
+    @Test fun undoRestoresExactSnapshotAndPositionWithoutOverwritingOtherEdits() {
+        val snapshot = MeditationPreset("deleted", "Sit", configuration())
+        val first = snapshot.copy(id="first")
+        val last = snapshot.copy(id="last")
+        val deletion = PresetDeletion(snapshot, 1)
+        val edited = first.copy(name="Changed afterwards")
+        assertEquals(listOf(edited, snapshot, last), deletion.restoreInto(listOf(edited, last)))
+        assertEquals(listOf(snapshot), PresetDeletion(snapshot, 3).restoreInto(emptyList()))
+    }
+    @Test fun undoNeverDuplicatesOrOverwritesAnExistingIdentity() {
+        val original = MeditationPreset("same", "Before", configuration())
+        val later = original.copy(name="After")
+        assertEquals(listOf(later), PresetDeletion(original, 0).restoreInto(listOf(later)))
+    }
+    @Test fun weekMonthWindowsContainTheSameDateAcrossBoundaries() {
+        val now = LocalDate.of(2026, 12, 3)
+        listOf(0L, 6L, 7L, 29L, 30L, 31L, 365L).forEach { age ->
+            val selected = now.minusDays(age)
+            listOf(7, 30, 7, 30).forEach { count ->
+                val end = historyPeriodEnd(now, selected, count)
+                assertFalse(selected.isAfter(end))
+                assertFalse(selected.isBefore(end.minusDays(count-1L)))
+                assertFalse(end.isAfter(now))
+            }
+        }
+    }
+    @Test fun midnightKeepsTheInvestigatedDateInsideTheNewPeriod() {
+        val selected = today.minusDays(6)
+        val end = historyPeriodEnd(today.plusDays(1), selected, 7)
+        assertEquals(today.minusDays(6), end)
+        assertEquals(today, historyPeriodEnd(today.plusDays(1), today, 7).minusDays(1))
+    }
     private val today = LocalDate.of(2026, 11, 26)
     private fun configuration() = MeditationConfiguration(10, 60, mapOf(
         ChimeEvent.START to ChimeCue(ChimeSound.OFF),

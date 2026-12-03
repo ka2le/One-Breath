@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun PresetPicker(store: BreathStore, onDismiss: () -> Unit) {
     val presets by store.presets.collectAsStateWithLifecycle()
+    val deletion by store.presetDeletion.collectAsStateWithLifecycle()
     val editing by store.editingPreset.collectAsStateWithLifecycle()
     val minutes by store.duration.collectAsStateWithLifecycle()
     val interval by store.intervalSeconds.collectAsStateWithLifecycle()
@@ -64,6 +65,7 @@ fun PresetPicker(store: BreathStore, onDismiss: () -> Unit) {
                     Text("Tap a preset name to rename it in place. Names save as you type. Tap its duration or arrow to load it into your usual controls. Edit there, then return here and use Save changes beside that preset to replace its settings. Save current as preset makes another copy.", color = Quiet, lineHeight = 24.sp)
                     Text("Guided Meditation plays the full local recording with a double chime before and after it and no interval chimes. Its length follows the recording. Default keeps your timer setup.", color = Quiet, lineHeight = 24.sp)
                     Text("Loading never starts meditation and is unavailable while a session is running or paused. Cue rotation restarts from the first entry when loaded. Deleting a preset leaves your current settings unchanged.", color = Quiet, lineHeight = 24.sp)
+                    Text("Undo restores the most recently deleted snapshot without loading it. It stays available until used, dismissed, replaced by another deletion or the app process ends.", color = Quiet, lineHeight = 24.sp)
                 }
                 naming -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true,
@@ -72,8 +74,16 @@ fun PresetPicker(store: BreathStore, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save current as preset") }
                 }
                 else -> {
+                    deletion?.let { deleted ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Deleted ${deleted.preset.name}", Modifier.weight(1f), color = Quiet, fontSize = 14.sp)
+                            TextButton(onClick = { store.undoPresetDeletion() }, modifier = Modifier.heightIn(min = 48.dp)
+                                .semantics { contentDescription = "Undo deletion of ${deleted.preset.name}" }) { Text("Undo") }
+                            IconAction(Mark.CLOSE, "Dismiss preset undo") { store.dismissPresetUndo() }
+                        }
+                    }
                     if(presets.isEmpty()) Text("No presets", color = Quiet, modifier = Modifier.padding(16.dp))
-                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().semantics { contentDescription = "Saved meditation presets" }, verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 12.dp)) {
                         items(presets, key = { it.id }) { preset ->
                             Surface(shape = RoundedCornerShape(18.dp), color = Ink.copy(alpha = .5f)) {

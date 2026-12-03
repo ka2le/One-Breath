@@ -13,3 +13,9 @@ Download the APK on your phone, open it and allow installation from your browser
 ## Build
 
 Open the project in Android Studio with Android SDK 36 installed, or set JAVA_HOME to JDK 21 and run the Gradle wrapper with testDebugUnitTest, lintDebug and assembleDebug. On Windows, build.ps1 runs these tasks and copies the result to dist/1Breath.apk. Local builds use their own development signing key.
+
+## Latest update — 3 December 2026
+
+Complete preset-deletion Undo, retained History date across Week/Month, narration failure recovery beside the timer, app-time coverage and contextual rule help.
+
+[Download the latest APK](https://github.com/ka2le/One-Breath/releases/latest/download/1Breath.apk) · [Changes and verification](../docs/RELEASE-2026-12-03.md)
