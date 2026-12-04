@@ -1,143 +1,86 @@
 export const catalog = {
   "guided-meditation": {
-    "folder": "breath",
-    "sections": [
+    folder: "breath",
+    sections: [
       {
-        "id": "arrive-choose",
-        "openings": [
-          "arrive-choose--opening-a",
-          "arrive-choose--opening-b"
-        ],
-        "shared": [
-          "arrive-choose--shared-choice"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "arrive-choose",
+        openings: ["arrive-choose--opening-a", "arrive-choose--opening-b"],
+        shared: ["arrive-choose--shared-choice"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "whole-cycle",
-        "openings": [
-          "whole-cycle--opening-a",
-          "whole-cycle--opening-b"
-        ],
-        "shared": [
-          "whole-cycle--shared"
-        ],
-        "pauses": [
-          52920
-        ],
-        "tail": 0
+        id: "whole-cycle",
+        openings: ["whole-cycle--opening-a", "whole-cycle--opening-b"],
+        shared: ["whole-cycle--shared"],
+        pauses: [52920],
+        tail: 0,
       },
       {
-        "id": "thoughts-return",
-        "openings": [
-          "thoughts-return--opening-a",
-          "thoughts-return--opening-b"
-        ],
-        "shared": [
-          "thoughts-return--shared"
-        ],
-        "pauses": [
-          52920
-        ],
-        "tail": 0
+        id: "thoughts-return",
+        openings: ["thoughts-return--opening-a", "thoughts-return--opening-b"],
+        shared: ["thoughts-return--shared"],
+        pauses: [52920],
+        tail: 0,
       },
       {
-        "id": "details-place",
-        "openings": [
-          "details-place--opening-a",
-          "details-place--opening-b"
-        ],
-        "shared": [
+        id: "details-place",
+        openings: ["details-place--opening-a", "details-place--opening-b"],
+        shared: [
           "details-place--shared-details",
-          "details-place--shared-choice"
+          "details-place--shared-choice",
         ],
-        "pauses": [
-          52920,
-          52920
-        ],
-        "tail": 0
+        pauses: [52920, 52920],
+        tail: 0,
       },
       {
-        "id": "background-return",
-        "openings": [
+        id: "background-return",
+        openings: [
           "background-return--opening-a",
-          "background-return--opening-b"
+          "background-return--opening-b",
         ],
-        "shared": [
-          "background-return--shared-1"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        shared: ["background-return--shared-1"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "breath-differences",
-        "openings": [
+        id: "breath-differences",
+        openings: [
           "breath-differences--opening-a",
-          "breath-differences--opening-b"
+          "breath-differences--opening-b",
         ],
-        "shared": [
-          "breath-differences--shared-1"
-        ],
-        "pauses": [
-          66150
-        ],
-        "tail": 0
+        shared: ["breath-differences--shared-1"],
+        pauses: [66150],
+        tail: 0,
       },
       {
-        "id": "effort",
-        "openings": [
-          "effort--opening-a",
-          "effort--opening-b"
-        ],
-        "shared": [
-          "effort--shared"
-        ],
-        "pauses": [
-          52920
-        ],
-        "tail": 0
+        id: "effort",
+        openings: ["effort--opening-a", "effort--opening-b"],
+        shared: ["effort--shared"],
+        pauses: [52920],
+        tail: 0,
       },
       {
-        "id": "fresh-sensation",
-        "openings": [
-          "fresh-start--opening-a",
-          "fresh-start--opening-b"
-        ],
-        "shared": [
-          "fresh-sensation--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "fresh-sensation",
+        openings: ["fresh-start--opening-a", "fresh-start--opening-b"],
+        shared: ["fresh-sensation--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "finish-expanded",
-        "openings": [
-          "finish-expanded--opening-a",
-          "finish-expanded--opening-b"
-        ],
-        "shared": [
+        id: "finish-expanded",
+        openings: ["finish-expanded--opening-a", "finish-expanded--opening-b"],
+        shared: [
           "finish-expanded--acknowledge",
           "finish-expanded--over",
           "finish-expanded--notice",
-          "finish-expanded--day"
+          "finish-expanded--day",
         ],
-        "pauses": [
-          88200,
-          132300,
-          264600,
-          220500
-        ],
-        "tail": 176400
-      }
+        pauses: [88200, 132300, 264600, 220500],
+        tail: 176400,
+      },
     ],
-    "frames": {
+    frames: {
       "arrive-choose--opening-a": 432339,
       "arrive-choose--opening-b": 325017,
       "arrive-choose--shared-choice": 403101,
@@ -168,176 +111,103 @@ export const catalog = {
       "finish-expanded--acknowledge": 159201,
       "finish-expanded--over": 154350,
       "finish-expanded--notice": 125813,
-      "finish-expanded--day": 163924
-    }
+      "finish-expanded--day": 163924,
+    },
   },
   "body-scan": {
-    "folder": "body-scan",
-    "sections": [
+    folder: "body-scan",
+    sections: [
       {
-        "id": "settle-feet",
-        "openings": [
-          "settle-feet--opening-a"
-        ],
-        "shared": [
-          "settle-feet--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "settle-feet",
+        openings: ["settle-feet--opening-a"],
+        shared: ["settle-feet--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "ankles-lower-legs",
-        "openings": [
-          "ankles-lower-legs--opening-a"
-        ],
-        "shared": [
-          "ankles-lower-legs--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "ankles-lower-legs",
+        openings: ["ankles-lower-legs--opening-a"],
+        shared: ["ankles-lower-legs--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "knees-thighs",
-        "openings": [
-          "knees-thighs--opening-a"
-        ],
-        "shared": [
-          "knees-thighs--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "knees-thighs",
+        openings: ["knees-thighs--opening-a"],
+        shared: ["knees-thighs--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "hips-lower-back",
-        "openings": [
-          "hips-lower-back--opening-a"
-        ],
-        "shared": [
-          "hips-lower-back--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "hips-lower-back",
+        openings: ["hips-lower-back--opening-a"],
+        shared: ["hips-lower-back--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "belly",
-        "openings": [
-          "belly--opening-a"
-        ],
-        "shared": [
-          "belly--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "belly",
+        openings: ["belly--opening-a"],
+        shared: ["belly--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "chest-upper-back",
-        "openings": [
-          "chest-upper-back--opening-a"
-        ],
-        "shared": [
-          "chest-upper-back--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "chest-upper-back",
+        openings: ["chest-upper-back--opening-a"],
+        shared: ["chest-upper-back--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "hands-arms",
-        "openings": [
-          "hands-arms--opening-a"
-        ],
-        "shared": [
-          "hands-arms--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "hands-arms",
+        openings: ["hands-arms--opening-a"],
+        shared: ["hands-arms--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "upper-arms-shoulders",
-        "openings": [
-          "upper-arms-shoulders--opening-a"
-        ],
-        "shared": [
-          "upper-arms-shoulders--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "upper-arms-shoulders",
+        openings: ["upper-arms-shoulders--opening-a"],
+        shared: ["upper-arms-shoulders--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "neck",
-        "openings": [
-          "neck--opening-a"
-        ],
-        "shared": [
-          "neck--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "neck",
+        openings: ["neck--opening-a"],
+        shared: ["neck--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "face-head",
-        "openings": [
-          "face-head--opening-a"
-        ],
-        "shared": [
-          "face-head--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "face-head",
+        openings: ["face-head--opening-a"],
+        shared: ["face-head--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "whole-body",
-        "openings": [
-          "whole-body--opening-a"
-        ],
-        "shared": [
-          "whole-body--shared"
-        ],
-        "pauses": [
-          88200
-        ],
-        "tail": 0
+        id: "whole-body",
+        openings: ["whole-body--opening-a"],
+        shared: ["whole-body--shared"],
+        pauses: [88200],
+        tail: 0,
       },
       {
-        "id": "closing",
-        "openings": [
-          "finish-expanded--opening-a"
-        ],
-        "shared": [
+        id: "closing",
+        openings: ["finish-expanded--opening-a"],
+        shared: [
           "closing--acknowledge",
           "finish-expanded--over",
           "finish-expanded--notice",
-          "finish-expanded--day"
+          "finish-expanded--day",
         ],
-        "pauses": [
-          88200,
-          132300,
-          264600,
-          220500
-        ],
-        "tail": 176400
-      }
+        pauses: [88200, 132300, 264600, 220500],
+        tail: 176400,
+      },
     ],
-    "frames": {
+    frames: {
       "settle-feet--opening-a": 247537,
       "settle-feet--shared": 952560,
       "ankles-lower-legs--opening-a": 277917,
@@ -364,7 +234,7 @@ export const catalog = {
       "closing--acknowledge": 210799,
       "finish-expanded--over": 154350,
       "finish-expanded--notice": 125813,
-      "finish-expanded--day": 163924
-    }
-  }
+      "finish-expanded--day": 163924,
+    },
+  },
 };

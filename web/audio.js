@@ -1,28 +1,341 @@
-import {RATE,sounds,vibrations} from './model.js';
-const urls=new Map(),buffers=new Map();
-export function wavHeader(bytes,rate=RATE,bits=16){const b=new ArrayBuffer(44),v=new DataView(b);const text=(n,s)=>[...s].forEach((c,i)=>v.setUint8(n+i,c.charCodeAt(0)));text(0,'RIFF');v.setUint32(4,bytes+36,true);text(8,'WAVE');text(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*bits/8,true);v.setUint16(32,bits/8,true);v.setUint16(34,bits,true);text(36,'data');v.setUint32(40,bytes,true);return b;}
-export function pcm(wav){const v=new DataView(wav);for(let n=12;n+8<=v.byteLength;){const id=String.fromCharCode(...new Uint8Array(wav,n,4)),size=v.getUint32(n+4,true);if(id==='data')return wav.slice(n+8,n+8+size);n+=8+size+(size%2)}throw Error('Missing audio samples');}
-async function fetchFile(path){if(!urls.has(path))urls.set(path,fetch(new URL(`audio/${path}`,import.meta.url)).then(r=>{if(!r.ok)throw Error(`Could not load ${path}`);return r.arrayBuffer()}).catch(e=>{urls.delete(path);throw e}));return urls.get(path);}
-export async function assemble(plan){const clips=await Promise.all(plan.spans.map(async s=>({ ...s,data:pcm(await fetchFile(s.clip+'.wav'))})));const parts=[wavHeader(plan.frames*2)];let cursor=0;for(const s of clips){if(s.data.byteLength!==s.frames*2)throw Error('Approved phrase length mismatch');if(s.start>cursor)parts.push(new Uint8Array((s.start-cursor)*2));parts.push(s.data);cursor=s.start+s.frames}if(cursor<plan.frames)parts.push(new Uint8Array((plan.frames-cursor)*2));return new Blob(parts,{type:'audio/wav'});}
-export function silence(seconds){const count=Math.round(seconds*8000),chunk=new Uint8Array(8000*60).fill(128),parts=[wavHeader(count,8000,8)];for(let n=0;n<count;n+=chunk.length)parts.push(chunk.subarray(0,Math.min(chunk.length,count-n)));return new Blob(parts,{type:'audio/wav'});}
+import { RATE, sounds, vibrations } from "./model.js";
+const urls = new Map(),
+  buffers = new Map();
+export function wavHeader(bytes, rate = RATE, bits = 16) {
+  const b = new ArrayBuffer(44),
+    v = new DataView(b);
+  const text = (n, s) =>
+    [...s].forEach((c, i) => v.setUint8(n + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  v.setUint32(4, bytes + 36, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, (rate * bits) / 8, true);
+  v.setUint16(32, bits / 8, true);
+  v.setUint16(34, bits, true);
+  text(36, "data");
+  v.setUint32(40, bytes, true);
+  return b;
+}
+export function pcm(wav) {
+  const v = new DataView(wav);
+  for (let n = 12; n + 8 <= v.byteLength; ) {
+    const id = String.fromCharCode(...new Uint8Array(wav, n, 4)),
+      size = v.getUint32(n + 4, true);
+    if (id === "data") return wav.slice(n + 8, n + 8 + size);
+    n += 8 + size + (size % 2);
+  }
+  throw Error("Missing audio samples");
+}
+async function fetchFile(path) {
+  if (!urls.has(path))
+    urls.set(
+      path,
+      fetch(new URL(`audio/${path}`, import.meta.url))
+        .then((r) => {
+          if (!r.ok) throw Error(`Could not load ${path}`);
+          return r.arrayBuffer();
+        })
+        .catch((e) => {
+          urls.delete(path);
+          throw e;
+        }),
+    );
+  return urls.get(path);
+}
+export async function assemble(plan) {
+  const clips = await Promise.all(
+    plan.spans.map(async (s) => ({
+      ...s,
+      data: pcm(await fetchFile(s.clip + ".wav")),
+    })),
+  );
+  const parts = [wavHeader(plan.frames * 2)];
+  let cursor = 0;
+  for (const s of clips) {
+    if (s.data.byteLength !== s.frames * 2)
+      throw Error("Approved phrase length mismatch");
+    if (s.start > cursor) parts.push(new Uint8Array((s.start - cursor) * 2));
+    parts.push(s.data);
+    cursor = s.start + s.frames;
+  }
+  if (cursor < plan.frames)
+    parts.push(new Uint8Array((plan.frames - cursor) * 2));
+  return new Blob(parts, { type: "audio/wav" });
+}
+export function silence(seconds) {
+  const count = Math.round(seconds * 8000),
+    chunk = new Uint8Array(8000 * 60).fill(128),
+    parts = [wavHeader(count, 8000, 8)];
+  for (let n = 0; n < count; n += chunk.length)
+    parts.push(chunk.subarray(0, Math.min(chunk.length, count - n)));
+  return new Blob(parts, { type: "audio/wav" });
+}
 export class Playback {
- constructor(hooks){this.hooks=hooks;this.media=new Audio();this.media.preload='auto';this.sources=[];this.scheduled=[];this.generation=0;this.media.addEventListener('ended',()=>this.complete());this.media.addEventListener('error',()=>{if(this.media.getAttribute('src'))this.fail('Playback could not continue. Resume to retry.')});this.media.addEventListener('pause',()=>{if(this.active&&!this.media.ended&&!this.internalPause)this.hooks.interrupt('Playback paused. Resume when you’re ready.')});this.media.addEventListener('waiting',()=>{if(this.active)this.hooks.waiting?.()});}
- async activate(){if(!this.ctx){this.ctx=new AudioContext();this.ctx.createMediaElementSource(this.media).connect(this.ctx.destination);this.ctx.addEventListener('statechange',()=>{if(this.active&&this.ctx.state!=='running')this.hooks.interrupt('Audio was interrupted. Resume when you’re ready.')})}await this.ctx.resume();if(this.ctx.state!=='running')throw Error('Audio is unavailable. Tap Play to retry.');}
- async buffer(sound){if(!buffers.has(sound)){const ext=sound.includes('_')&&!['singing_bowl'].includes(sound)?'flac':'wav';buffers.set(sound,fetchFile((sound==='double'?'completion':sound)+'.'+ext).then(x=>this.ctx.decodeAudioData(x.slice(0))).catch(e=>{buffers.delete(sound);throw e}))}return buffers.get(sound);}
- async prepareCues(config){await Promise.all([...new Set(Object.values(config.cues).flat().map(x=>x.sound).filter(Boolean))].map(s=>this.buffer(s)));}
- stopSources(){this.sources.forEach(s=>{try{s.stop()}catch{}});this.sources=[];navigator.vibrate?.(0);this.scheduled=[];}
- cue(item,when=this.ctx.currentTime,end=Infinity,preview=false){if(!item)return 0;let length=0;if(item.sound){const b=buffers.get(item.sound);if(b){const resolved=b instanceof AudioBuffer?b:null;if(resolved){const times=[0];for(const offset of times){if(when+offset>=end)continue;const s=this.ctx.createBufferSource();s.buffer=resolved;s.connect(this.ctx.destination);s.start(when+offset);if(end<when+offset+resolved.duration)s.stop(end);this.sources.push(s)}length=resolved.duration+(times.at(-1)||0)}}}if(item.vibration){length=Math.max(length,vibrations[item.vibration].reduce((a,b)=>a+b,0)/1000);if(when<=this.ctx.currentTime+.05)navigator.vibrate?.(vibrations[item.vibration])}this.scheduled.push({item,when,end,preview});return length;}
- async resolveBuffers(){for(const [key,value] of buffers)buffers.set(key,await value);}
- async preview(item){await this.activate();await this.prepareCues({cues:{preview:[item]}});await this.resolveBuffers();this.stopSources();return this.cue(item);}
- async start(session,config,startCue){await this.activate();const token=++this.generation;await this.prepareCues(config);await this.resolveBuffers();const blob=session.plan?await assemble(session.plan):silence(session.total);if(token!==this.generation)return false;this.stopSources();if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(blob);this.media.src=this.url;await new Promise((resolve,reject)=>{this.media.onloadedmetadata=resolve;this.media.onerror=()=>reject(Error('Could not prepare meditation audio.'));this.media.load()});if(token!==this.generation)return false;this.media.currentTime=Math.min(session.position,session.total);this.config=config;this.session=session;
- const lead=startCue?this.cue(startCue):0;
- // Guided narration waits for the complete starting cue; timer time begins immediately.
- if(session.plan&&lead>0){this.hooks.preparing?.();await new Promise(resolve=>{this.leadResolve=resolve;const s=this.ctx.createConstantSource();s.connect(this.ctx.createGain());s.onended=resolve;s.start();s.stop(this.ctx.currentTime+lead);this.sources.push(s)})}
- if(token!==this.generation)return false;await this.media.play();this.active=true;this.schedule(false);return true;}
- schedule(reset=true){const s=this.session,c=this.config;if(reset)this.stopSources();if(!s||c.guided||!c.interval)return;const now=this.ctx.currentTime,pos=this.media.currentTime;let rotation=s.intervalRotation??-1;const first=Math.floor(pos/c.interval)+1;for(let time=first*c.interval;time<s.total;time+=c.interval){const queue=c.cues.interval;if(!queue.length)break;rotation=(rotation+1)%queue.length;const when=now+time-pos;this.cue(queue[rotation],when,Math.min(now+s.total-pos,when+c.interval));}}
- pause(){this.active=false;this.generation++;this.internalPause=true;this.media.pause();this.internalPause=false;this.stopSources();this.leadResolve?.();this.leadResolve=null;return this.media.currentTime||0;}
- stop(){this.pause();this.media.removeAttribute('src');this.media.load();if(this.url)URL.revokeObjectURL(this.url);this.url=null;this.session=null;}
- complete(){if(!this.active)return;this.active=false;this.stopSources();this.hooks.complete();}
- fail(message){this.hooks.interrupt(message);}
- get position(){return this.media.currentTime||0}
+  constructor(hooks) {
+    this.hooks = hooks;
+    this.media = new Audio();
+    this.media.preload = "auto";
+    this.sources = [];
+    this.vibrationTimers = [];
+    this.scheduled = [];
+    this.generation = 0;
+    this.media.addEventListener("ended", () => this.complete());
+    this.media.addEventListener("error", () => {
+      if (this.media.getAttribute("src"))
+        this.fail("Playback could not continue. Resume to retry.");
+    });
+    this.media.addEventListener("pause", () => {
+      if (this.active && !this.media.ended && !this.internalPause)
+        this.hooks.interrupt("Playback paused. Resume when you’re ready.");
+    });
+    this.media.addEventListener("waiting", () => {
+      if (!this.active) return;
+      this.stopSources(true);
+      clearTimeout(this.waitingTimer);
+      this.waitingTimer = setTimeout(() => {
+        if (this.active) this.hooks.interrupt("Audio was interrupted. Resume when you’re ready.");
+      }, 2000);
+    });
+    this.media.addEventListener("playing", () => {
+      clearTimeout(this.waitingTimer);
+      if (this.active) this.schedule();
+    });
+  }
+  async activate() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.ctx
+        .createMediaElementSource(this.media)
+        .connect(this.ctx.destination);
+      this.ctx.addEventListener("statechange", () => {
+        if ((this.active || this.preparing) && this.ctx.state !== "running")
+          this.hooks.interrupt(
+            "Audio was interrupted. Resume when you’re ready.",
+          );
+      });
+    }
+    await this.ctx.resume();
+    if (this.ctx.state !== "running")
+      throw Error("Audio is unavailable. Tap Play to retry.");
+  }
+  async buffer(sound) {
+    if (!buffers.has(sound)) {
+      const ext =
+        sound.includes("_") && !["singing_bowl"].includes(sound)
+          ? "flac"
+          : "wav";
+      buffers.set(
+        sound,
+        fetchFile((sound === "double" ? "completion" : sound) + "." + ext)
+          .then((x) => this.ctx.decodeAudioData(x.slice(0)))
+          .catch((e) => {
+            buffers.delete(sound);
+            throw e;
+          }),
+      );
+    }
+    return buffers.get(sound);
+  }
+  async prepareCues(config) {
+    await Promise.all(
+      [
+        ...new Set(
+          Object.values(config.cues)
+            .flat()
+            .map((x) => x.sound)
+            .filter(Boolean),
+        ),
+      ].map((s) => this.buffer(s)),
+    );
+  }
+  stopSources(futureOnly = false) {
+    const now = this.ctx?.currentTime || 0;
+    this.sources = this.sources.filter((item) => {
+      if (futureOnly && item.when < now) return true;
+      try {
+        item.node.stop();
+      } catch {}
+      return false;
+    });
+    this.vibrationTimers.forEach(clearTimeout);
+    this.vibrationTimers = [];
+    if (!futureOnly) navigator.vibrate?.(0);
+    this.scheduled = futureOnly
+      ? this.scheduled.filter((x) => x.when < now)
+      : [];
+  }
+  cue(item, when = this.ctx.currentTime, end = Infinity, preview = false) {
+    if (!item) return 0;
+    let length = 0;
+    if (item.sound) {
+      const b = buffers.get(item.sound);
+      if (b) {
+        const resolved = b instanceof AudioBuffer ? b : null;
+        if (resolved) {
+          const times = [0];
+          for (const offset of times) {
+            if (when + offset >= end) continue;
+            const s = this.ctx.createBufferSource();
+            s.buffer = resolved;
+            s.connect(this.ctx.destination);
+            s.start(when + offset);
+            if (end < when + offset + resolved.duration) s.stop(end);
+            this.sources.push({ node: s, when });
+          }
+          length = resolved.duration + (times.at(-1) || 0);
+        }
+      }
+    }
+    if (item.vibration) {
+      length = Math.max(
+        length,
+        vibrations[item.vibration].reduce((a, b) => a + b, 0) / 1000,
+      );
+      if (when <= this.ctx.currentTime + 0.05)
+        navigator.vibrate?.(vibrations[item.vibration]);
+      else {
+        const generation = this.generation;
+        this.vibrationTimers.push(
+          setTimeout(
+            () => {
+              if (
+                this.active &&
+                this.generation === generation &&
+                this.ctx.state === "running" &&
+                Math.abs(this.ctx.currentTime - when) < 0.75
+              )
+                navigator.vibrate?.(vibrations[item.vibration]);
+            },
+            Math.max(0, (when - this.ctx.currentTime) * 1000),
+          ),
+        );
+      }
+    }
+    this.scheduled.push({ item, when, end, preview });
+    return length;
+  }
+  async resolveBuffers() {
+    for (const [key, value] of buffers) buffers.set(key, await value);
+  }
+  async preview(item) {
+    await this.activate();
+    await this.prepareCues({ cues: { preview: [item] } });
+    await this.resolveBuffers();
+    this.stopSources();
+    return this.cue(item);
+  }
+  async start(session, config, startCue) {
+    await this.activate();
+    this.preparing = true;
+    const token = ++this.generation;
+    await this.prepareCues(config);
+    await this.resolveBuffers();
+    const blob = session.plan
+      ? await assemble(session.plan)
+      : silence(session.total);
+    if (token !== this.generation) return false;
+    this.stopSources();
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(blob);
+    this.media.src = this.url;
+    await new Promise((resolve, reject) => {
+      this.media.onloadedmetadata = resolve;
+      this.media.onerror = () =>
+        reject(Error("Could not prepare meditation audio."));
+      this.media.load();
+    });
+    if (token !== this.generation) return false;
+    this.media.currentTime = Math.min(session.position, session.total);
+    this.config = config;
+    this.session = session;
+    const lead = startCue
+      ? this.cue(
+          startCue,
+          this.ctx.currentTime,
+          session.plan
+            ? Infinity
+            : this.ctx.currentTime + (config.interval || session.total),
+        )
+      : 0;
+    // Guided narration waits for the complete starting cue; timer time begins immediately.
+    if (session.plan && lead > 0) {
+      this.hooks.preparing?.();
+      await new Promise((resolve) => {
+        this.leadResolve = resolve;
+        const s = this.ctx.createConstantSource();
+        s.connect(this.ctx.createGain());
+        s.onended = resolve;
+        s.start();
+        s.stop(this.ctx.currentTime + lead);
+        this.sources.push({ node: s, when: this.ctx.currentTime });
+      });
+    }
+    if (token !== this.generation) return false;
+    await this.media.play();
+    this.preparing = false;
+    this.active = true;
+    this.schedule(false);
+    return true;
+  }
+  schedule(reset = true) {
+    const s = this.session,
+      c = this.config;
+    if (reset) this.stopSources(true);
+    if (!s || c.guided || !c.interval) return;
+    const now = this.ctx.currentTime,
+      pos = this.media.currentTime;
+    let rotation =
+      (s.intervalRotation ?? -1) +
+      Math.max(0, Math.floor(pos / c.interval) - (s.intervals || 0));
+    const first = Math.floor(pos / c.interval) + 1;
+    for (let time = first * c.interval; time < s.total; time += c.interval) {
+      const queue = c.cues.interval;
+      if (!queue.length) break;
+      rotation = (rotation + 1) % queue.length;
+      const when = now + time - pos;
+      this.cue(
+        queue[rotation],
+        when,
+        Math.min(now + s.total - pos, when + c.interval),
+      );
+    }
+  }
+  pause() {
+    clearTimeout(this.waitingTimer);
+    this.active = false;
+    this.preparing = false;
+    this.generation++;
+    this.internalPause = true;
+    this.media.pause();
+    this.internalPause = false;
+    this.stopSources();
+    this.leadResolve?.();
+    this.leadResolve = null;
+    return this.media.currentTime || 0;
+  }
+  stop() {
+    this.pause();
+    this.media.removeAttribute("src");
+    this.media.load();
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = null;
+    this.session = null;
+  }
+  complete() {
+    if (!this.active) return;
+    this.active = false;
+    this.stopSources();
+    this.hooks.complete();
+  }
+  fail(message) {
+    this.hooks.interrupt(message);
+  }
+  get position() {
+    return this.media.currentTime || 0;
+  }
 }

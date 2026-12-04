@@ -20,6 +20,8 @@ Browsers can suspend media, kill a tab or restrict background and screen-lock pl
 
 Working setup, independent timer setup, snapshots, cue positions and ready/paused checkpoint use `one-breath.meditation.v1` in localStorage. Names retain stable preset IDs; ordinary edits never overwrite snapshots. Loading never plays. Editing a paused setup returns it to ready. Daily local seconds/completion aggregates are retained without a raw session timeline or a separate History UI. Export/restore is explicit in Settings; it is a portable browser backup, not phone sync. Clearing site data removes these settings. Fullscreen is one Settings action and tracks browser/Escape exits.
 
+Roboto is bundled locally from the official `google/fonts` `ofl/roboto` distribution under SIL OFL 1.1; see `fonts/OFL.txt`. Font SHA256: `d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134`. No external font service is called.
+
 ## Asset permissions
 
 Audio is the app owner's approved distributable runtime material, reused under the user's explicit website authorization. This repository does not grant a new standalone voice/model or third-party redistribution licence. Do not reuse the clips outside this app without checking rights. Chimes include the app's original synthesized WAV cues and the sixteen supplied comparison FLACs, unchanged. Screenshot references use synthetic test data; see the durable reference index for provenance and portfolio caveats.
