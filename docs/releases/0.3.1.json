@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "app": "One Breath",
+  "platform": "Android",
+  "package_id": "dev.kalle.onebreath",
+  "version_name": "0.3.1",
+  "version_code": 4,
+  "asset_filename": "1Breath.apk",
+  "size_bytes": 85294626,
+  "sha256": "d617f107bfdabc2d4983ab8ec2f6fe3892b844d3e792b86f56a220e78919aceb",
+  "signer_certificate_sha256": "d611403624b681a53bb80486ec7ca0b2294ba7f5d3a8440edca98299bbc2c67b",
+  "canonical_download_url": "https://github.com/ka2le/One-Breath/releases/latest/download/1Breath.apk",
+  "tag": "v0.3.1",
+  "website": "https://ka2le.github.io/One-Breath/",
+  "source": {
+    "base_commit": "8ce54dfda9d496f43c52c8da26e69ac341f81fc7",
+    "state": "Owner's existing native working snapshot including approved 4 December changes; not a clean source commit. Release tag records sanitized distribution metadata, not all native source changes.",
+    "inventory_asset": "native-source-sha256.json",
+    "inventory_sha256": "8bcfc005c42408e1fe36f843589d17382935029d6ddee45d2e3784570478c3d6",
+    "release_task_native_change": "Only versionName 0.3.0 -> 0.3.1 and versionCode 3 -> 4.",
+    "prior_verified_delivery_sha256": "b8dbd4ab12b6bf2077d2f8b9c541371c405b1d445a80060cbedb62355c501781",
+    "packaged_difference_from_prior_delivery": "Only AndroidManifest.xml content changes, and its only semantic changes are versionName/versionCode. Every DEX, audio, resource and asset content hash is unchanged."
+  },
+  "build": {
+    "variant": "debug",
+    "distribution_convention": "Existing project-specific original-key signed assembleDebug distributable; not a replacement signing identity.",
+    "java": "JDK 21.0.12.1+1",
+    "gradle": "8.13",
+    "command": "gradlew.bat testDebugUnitTest lintDebug assembleDebug --offline --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process --console=plain",
+    "completed_utc": "2026-12-04T13:30:15Z"
+  },
+  "verification": {
+    "fresh_direct_junit": {
+      "tests": 177,
+      "failures": 0
+    },
+    "gradle": "Successful; unchanged unit-test task reused its current compiled-source result.",
+    "lint": {
+      "errors": 0,
+      "warnings": 20
+    },
+    "approved_phrase_wavs": 58,
+    "approved_legacy_fixed_recordings": 2,
+    "apk_signature": "Verified v2, one signer, original public certificate matched.",
+    "privacy": "All 200 packaged files inventoried. Runtime assets are 58 approved phrase WAVs and their provenance. No signing key, credentials, authoring archives, personal records or raw usage timeline packaged. No INTERNET permission. Native source and original key unchanged.",
+    "limits": "No new emulator, phone installation, physical-device, subjective listening or UI verification in this release-maintenance task."
+  },
+  "prior_public": {
+    "tag": "v0.3.0-20261203.2",
+    "version_name": "0.3.0",
+    "version_code": 3,
+    "size_bytes": 63224971,
+    "sha256": "785e3c8efe05f8207b66e5d60b8d42c81f4a70616fd7df239dbf5557787c93d7",
+    "signer_certificate_sha256": "d611403624b681a53bb80486ec7ca0b2294ba7f5d3a8440edca98299bbc2c67b"
+  }
+}
