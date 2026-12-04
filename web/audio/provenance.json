@@ -1,0 +1,484 @@
+{
+  "source": "Approved One Breath Android runtime assets, December 2026",
+  "processing": "Unchanged copies. Existing approved pace and gain. Added timeline gaps are digital silence.",
+  "files": [
+    {
+      "path": "audio/breath/arrive-choose--opening-a.wav",
+      "sha256": "34974efcad2881fe00968e09a21690b183cae68a4ef55c7145844a6fb6d7c3ba",
+      "frames": 432339,
+      "source": "app/src/main/assets/breath/arrive-choose--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/arrive-choose--opening-b.wav",
+      "sha256": "4d75d05679c785db810123e6c5d7cf80035170caacf1b4368c2681eed260f2c9",
+      "frames": 325017,
+      "source": "app/src/main/assets/breath/arrive-choose--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/arrive-choose--shared-choice.wav",
+      "sha256": "2dd337667cec569e426f5056bc9e202db5efb404f0202df499c8a2457a4e23b3",
+      "frames": 403101,
+      "source": "app/src/main/assets/breath/arrive-choose--shared-choice.wav"
+    },
+    {
+      "path": "audio/breath/background-return--opening-a.wav",
+      "sha256": "3405e2452147dbf5135594c85ef673a021ee33bcbc18d6936e209baf3c21b306",
+      "frames": 274121,
+      "source": "app/src/main/assets/breath/background-return--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/background-return--opening-b.wav",
+      "sha256": "c578273d3105fba684aa158ca8e2ff4faf2e4bd547ad7ec14ca7e5549bdb671d",
+      "frames": 264539,
+      "source": "app/src/main/assets/breath/background-return--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/background-return--shared-1.wav",
+      "sha256": "911a8ae1a5c63f0e9d4b8c244b29b4e1c785fc7620e0df6b4513922f2684c58c",
+      "frames": 337186,
+      "source": "app/src/main/assets/breath/background-return--shared-1.wav"
+    },
+    {
+      "path": "audio/breath/breath-differences--opening-a.wav",
+      "sha256": "e916f8bb6a8d4180668a265a8b3fe46bcafcb701b859e2f169a6ed62d91eee9e",
+      "frames": 192717,
+      "source": "app/src/main/assets/breath/breath-differences--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/breath-differences--opening-b.wav",
+      "sha256": "98c0398023cce2be4616464d5fe4457a7c6ebe0ee2febf57ffcee7cd30154e74",
+      "frames": 187425,
+      "source": "app/src/main/assets/breath/breath-differences--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/breath-differences--shared-1.wav",
+      "sha256": "29e68974d384b654d4bc8fdc31d4e73517a02ddbc7458f09f2ed47065039aafe",
+      "frames": 530523,
+      "source": "app/src/main/assets/breath/breath-differences--shared-1.wav"
+    },
+    {
+      "path": "audio/breath/details-place--opening-a.wav",
+      "sha256": "d0c42ac1cf94f81c5aff1223b70f283b21c1cb9646cb04d8d3070f0def6fc4ff",
+      "frames": 270774,
+      "source": "app/src/main/assets/breath/details-place--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/details-place--opening-b.wav",
+      "sha256": "51c3fd31ab3d9974c31df44501cd0f80499dd00ac5a2a7e7eac0f0248c0fb05c",
+      "frames": 220278,
+      "source": "app/src/main/assets/breath/details-place--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/details-place--shared-choice.wav",
+      "sha256": "5ebeb0ec15a8de8ef6f02c4b1490a3c780758bda1eafd4fb1e5594939c25f515",
+      "frames": 532820,
+      "source": "app/src/main/assets/breath/details-place--shared-choice.wav"
+    },
+    {
+      "path": "audio/breath/details-place--shared-details.wav",
+      "sha256": "ab2a72d2a8cabc3df00d3731c65d62b28e0fb700259eeb1b590ff5873b177ff4",
+      "frames": 270273,
+      "source": "app/src/main/assets/breath/details-place--shared-details.wav"
+    },
+    {
+      "path": "audio/breath/effort--opening-a.wav",
+      "sha256": "96e4daee5a33bc7df46fad221b26f9339f33529fa6a567f891c4d1eac0c7494a",
+      "frames": 134505,
+      "source": "app/src/main/assets/breath/effort--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/effort--opening-b.wav",
+      "sha256": "ad527f7ec437dace899e84a8a400183fb940bb4ef7b9ccd68b7ec0d65eb53f4a",
+      "frames": 101871,
+      "source": "app/src/main/assets/breath/effort--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/effort--shared.wav",
+      "sha256": "f031ce923a6a5c4b5c9c3227066afbf094843eb9babb3dd31ad5c9dcf761dec6",
+      "frames": 375732,
+      "source": "app/src/main/assets/breath/effort--shared.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--acknowledge.wav",
+      "sha256": "37f23c47345814f7206064a6f54d830cb4c9ccf9de491d3eac0658f637d46073",
+      "frames": 159201,
+      "source": "app/src/main/assets/breath/finish-expanded--acknowledge.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--day.wav",
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "frames": 163924,
+      "source": "app/src/main/assets/breath/finish-expanded--day.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--notice.wav",
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "frames": 125813,
+      "source": "app/src/main/assets/breath/finish-expanded--notice.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--opening-a.wav",
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "frames": 127890,
+      "source": "app/src/main/assets/breath/finish-expanded--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--opening-b.wav",
+      "sha256": "6bd8cda12bc80f0fbde4867cd3df18a753b57d9615e2b505ee8ef485728a6826",
+      "frames": 208466,
+      "source": "app/src/main/assets/breath/finish-expanded--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/finish-expanded--over.wav",
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "frames": 154350,
+      "source": "app/src/main/assets/breath/finish-expanded--over.wav"
+    },
+    {
+      "path": "audio/breath/fresh-sensation--shared.wav",
+      "sha256": "5278145b0efc0af9cd363eca65d46de171e2ea16f4135c5a5b305727960b623d",
+      "frames": 273960,
+      "source": "app/src/main/assets/breath/fresh-sensation--shared.wav"
+    },
+    {
+      "path": "audio/breath/fresh-start--opening-a.wav",
+      "sha256": "02a443af747ff721267e9581802a5e5071ed1916c6bac38154c4b5b09a161e7c",
+      "frames": 305613,
+      "source": "app/src/main/assets/breath/fresh-start--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/fresh-start--opening-b.wav",
+      "sha256": "317c0c9c0c89f6da21d36524070fe87f2ee94350603e182d0f4c28469af838d4",
+      "frames": 179117,
+      "source": "app/src/main/assets/breath/fresh-start--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/thoughts-return--opening-a.wav",
+      "sha256": "49350377645a9f7b57656a79acc702360ca7514989ce00765cf45dd19808d074",
+      "frames": 356126,
+      "source": "app/src/main/assets/breath/thoughts-return--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/thoughts-return--opening-b.wav",
+      "sha256": "bdde7df95467fbe1cefc2cdc2f6fc5ced4c1985bf990914fc96bba22ed504f77",
+      "frames": 311787,
+      "source": "app/src/main/assets/breath/thoughts-return--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/thoughts-return--shared.wav",
+      "sha256": "0d49a51101562e9eebc4a66eeea783bcf589e2b2edc9060b02deb240ff5a8199",
+      "frames": 465696,
+      "source": "app/src/main/assets/breath/thoughts-return--shared.wav"
+    },
+    {
+      "path": "audio/breath/whole-cycle--opening-a.wav",
+      "sha256": "6475dc9e0bafc0c24a5b86a7e12aff811333b5e621eb6861e5807e920f290cd4",
+      "frames": 154350,
+      "source": "app/src/main/assets/breath/whole-cycle--opening-a.wav"
+    },
+    {
+      "path": "audio/breath/whole-cycle--opening-b.wav",
+      "sha256": "e4ec95ffb29975e919595e389b672b7ba0e09f2a29677ffbaf8a0b0b9a0890c8",
+      "frames": 225889,
+      "source": "app/src/main/assets/breath/whole-cycle--opening-b.wav"
+    },
+    {
+      "path": "audio/breath/whole-cycle--shared.wav",
+      "sha256": "63925b0b0cc1e74838f565507caeb919100ce8aaebbaecc9d0464317bfb60a93",
+      "frames": 366912,
+      "source": "app/src/main/assets/breath/whole-cycle--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/ankles-lower-legs--opening-a.wav",
+      "sha256": "d1a0ead1e2f7820b3c3e41d7119e7be4be68fae383e6aeaae812ebf9c32b1082",
+      "frames": 277917,
+      "source": "app/src/main/assets/body-scan/ankles-lower-legs--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/ankles-lower-legs--shared.wav",
+      "sha256": "b6a55112a69b0c93e8a370ab8ad1e42fb8b8099f1858759b0daa256a32996402",
+      "frames": 777483,
+      "source": "app/src/main/assets/body-scan/ankles-lower-legs--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/belly--opening-a.wav",
+      "sha256": "d8fefb852fc1fb65fa355071916930ea388a38404d25b74d609b6911271672fc",
+      "frames": 135813,
+      "source": "app/src/main/assets/body-scan/belly--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/belly--shared.wav",
+      "sha256": "b6554070c2510ac76987e677d3c4c5aaffc45a2658cf1e12a56dcd004827df14",
+      "frames": 704718,
+      "source": "app/src/main/assets/body-scan/belly--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/chest-upper-back--opening-a.wav",
+      "sha256": "b98f72d389da302651305cadb7c776d54f69d1a8ec94ed442f57f0fc12d17263",
+      "frames": 198450,
+      "source": "app/src/main/assets/body-scan/chest-upper-back--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/chest-upper-back--shared.wav",
+      "sha256": "4c6771c6acd6c600a0087dfc52ecd4f71bde8606d8dbc8753a8fb54fb4ae20e9",
+      "frames": 748818,
+      "source": "app/src/main/assets/body-scan/chest-upper-back--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/closing--acknowledge.wav",
+      "sha256": "8e8e277658f5373633cfe73433a018cbdf8d6c6d1bc4d039278de8574e053376",
+      "frames": 210799,
+      "source": "app/src/main/assets/body-scan/closing--acknowledge.wav"
+    },
+    {
+      "path": "audio/body-scan/face-head--opening-a.wav",
+      "sha256": "2b976ae059bf6317a0d76c21c26e25c0319fbdb92434ebb459a87ba3c8ae9574",
+      "frames": 300312,
+      "source": "app/src/main/assets/body-scan/face-head--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/face-head--shared.wav",
+      "sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "frames": 574623,
+      "source": "app/src/main/assets/body-scan/face-head--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/finish-expanded--day.wav",
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "frames": 163924,
+      "source": "app/src/main/assets/body-scan/finish-expanded--day.wav"
+    },
+    {
+      "path": "audio/body-scan/finish-expanded--notice.wav",
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "frames": 125813,
+      "source": "app/src/main/assets/body-scan/finish-expanded--notice.wav"
+    },
+    {
+      "path": "audio/body-scan/finish-expanded--opening-a.wav",
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "frames": 127890,
+      "source": "app/src/main/assets/body-scan/finish-expanded--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/finish-expanded--over.wav",
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "frames": 154350,
+      "source": "app/src/main/assets/body-scan/finish-expanded--over.wav"
+    },
+    {
+      "path": "audio/body-scan/hands-arms--opening-a.wav",
+      "sha256": "3567d6e77f5aef0e23c1a29f2bd9d1127ec68c709bbed494a44a4f0a1ea6f78a",
+      "frames": 216567,
+      "source": "app/src/main/assets/body-scan/hands-arms--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/hands-arms--shared.wav",
+      "sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "frames": 881284,
+      "source": "app/src/main/assets/body-scan/hands-arms--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/hips-lower-back--opening-a.wav",
+      "sha256": "e8a0def1e7a3d20d1f42e553c6cd052c1abb9472ccfdddc2f1a29661337fc685",
+      "frames": 168462,
+      "source": "app/src/main/assets/body-scan/hips-lower-back--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/hips-lower-back--shared.wav",
+      "sha256": "78fea2ab974c1ab9c219900d33e2022676e1e27a01d4f4ff2cbc9331396b01f6",
+      "frames": 668115,
+      "source": "app/src/main/assets/body-scan/hips-lower-back--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/knees-thighs--opening-a.wav",
+      "sha256": "9668fa15df327f266e46df459dde0bdbf0f047a58a51d03eb0aa8fdeed73dfa8",
+      "frames": 276948,
+      "source": "app/src/main/assets/body-scan/knees-thighs--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/knees-thighs--shared.wav",
+      "sha256": "71abe106407b34a988626f29e256bb805c20de891513e749728fdae01f18d4a4",
+      "frames": 706923,
+      "source": "app/src/main/assets/body-scan/knees-thighs--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/neck--opening-a.wav",
+      "sha256": "c458791f9be40864c03034541d950f1ecc48d646ebae79cf8bc5fe35a2e56ec7",
+      "frames": 215882,
+      "source": "app/src/main/assets/body-scan/neck--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/neck--shared.wav",
+      "sha256": "d836d49206e56f043e2d6e1b7855986d3e4d7cc5a3dc17bd6511b08d92fa072c",
+      "frames": 907137,
+      "source": "app/src/main/assets/body-scan/neck--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/settle-feet--opening-a.wav",
+      "sha256": "e9fc2ee23797d827d59cce08e67b61ff5b2998914922c81f872fc2431339a831",
+      "frames": 247537,
+      "source": "app/src/main/assets/body-scan/settle-feet--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/settle-feet--shared.wav",
+      "sha256": "eca8e1322c1d0e1e86f5ac8832f1632219f4b87303f0a242c788fa3a61fe3071",
+      "frames": 952560,
+      "source": "app/src/main/assets/body-scan/settle-feet--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/upper-arms-shoulders--opening-a.wav",
+      "sha256": "8138f36ac110cdd6a474e2d185901917e1e5b4c56e53db16ab6957b410a7fb0c",
+      "frames": 156996,
+      "source": "app/src/main/assets/body-scan/upper-arms-shoulders--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/upper-arms-shoulders--shared.wav",
+      "sha256": "a85712a57b08e52c860f3e8b44a564b2b61bbd28a6e3270595be1d6ca2273e82",
+      "frames": 747054,
+      "source": "app/src/main/assets/body-scan/upper-arms-shoulders--shared.wav"
+    },
+    {
+      "path": "audio/body-scan/whole-body--opening-a.wav",
+      "sha256": "bebfb5f287631dd9dcd89114df76741fbc8d369ec88aea1e31aa192c72630e02",
+      "frames": 297904,
+      "source": "app/src/main/assets/body-scan/whole-body--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan/whole-body--shared.wav",
+      "sha256": "1895d0d6bd2babc3b438265b1fb4abd015cefa01ae6c2c023d815015a1416d2b",
+      "frames": 855981,
+      "source": "app/src/main/assets/body-scan/whole-body--shared.wav"
+    },
+    {
+      "path": "audio/body_scan.mp3",
+      "sha256": "628afac8ba79d2fc88ebe7f3d8f89062e338489464da62c4b7e6e1734a9219f5",
+      "source": "app/src/main/res/raw/body_scan.mp3"
+    },
+    {
+      "path": "audio/bowl.wav",
+      "sha256": "840d9f87f3845320b7c56209cfff74f7dfdb610d0ea47ff0f9d1f9efffb7c942",
+      "source": "app/src/main/res/raw/bowl.wav"
+    },
+    {
+      "path": "audio/bowl_a.flac",
+      "sha256": "abd3e4368f1271e442735b7f5c37806463891b2201adf8554e99d11d40d8cfb4",
+      "source": "app/src/main/res/raw/bowl_a.flac"
+    },
+    {
+      "path": "audio/bowl_b.flac",
+      "sha256": "30c49a95898bec72bd2c24ff45a57ecb3e19bbad90fd0fd52944e995cd522a56",
+      "source": "app/src/main/res/raw/bowl_b.flac"
+    },
+    {
+      "path": "audio/chime.wav",
+      "sha256": "21b0afc7fc8cc5df7fb9bddbdacf57316a37997343dc6f3d9ea4c177bf87054f",
+      "source": "app/src/main/res/raw/chime.wav"
+    },
+    {
+      "path": "audio/chime_a.flac",
+      "sha256": "e6cea9a97e9d74f50c36ccd7579243a0e2cafc9276b2a39dd6185290a17236e0",
+      "source": "app/src/main/res/raw/chime_a.flac"
+    },
+    {
+      "path": "audio/chime_b.flac",
+      "sha256": "aa4a9fc3813bc67a3cffd6b91eda59ca761d7085c7d5370bc5a84b696aeec4a6",
+      "source": "app/src/main/res/raw/chime_b.flac"
+    },
+    {
+      "path": "audio/completion.wav",
+      "sha256": "180254fcae4e3a312bbd54b1223161e0b74abeae7a36f2ec974e84d87d89da49",
+      "source": "app/src/main/res/raw/completion.wav"
+    },
+    {
+      "path": "audio/double_a.flac",
+      "sha256": "8e0433b68a4e4e3c16eb2bc2b11412ebe9d7e353292bcf173872bf3deae3dfa0",
+      "source": "app/src/main/res/raw/double_a.flac"
+    },
+    {
+      "path": "audio/double_b.flac",
+      "sha256": "718cc481c22552548019789364f896b97c128c366c340c76a2fea1c579b34f58",
+      "source": "app/src/main/res/raw/double_b.flac"
+    },
+    {
+      "path": "audio/gong.wav",
+      "sha256": "49bed444a1c8f2e78f4e4bf146b50fd5ce478ff7e89dd914937e75c3e5fd908b",
+      "source": "app/src/main/res/raw/gong.wav"
+    },
+    {
+      "path": "audio/gong_a.flac",
+      "sha256": "52302b207ca9b7d76fc799507d0ddcd1e7114298bb81bc1db544d51a71ae7afe",
+      "source": "app/src/main/res/raw/gong_a.flac"
+    },
+    {
+      "path": "audio/gong_b.flac",
+      "sha256": "f86d2cad237fe396e2310c95ea9b2d45236f54f27fcd7148c9e91333141a77ca",
+      "source": "app/src/main/res/raw/gong_b.flac"
+    },
+    {
+      "path": "audio/guided_meditation.mp3",
+      "sha256": "87e486dadfa8ef8a88d5f6b531bf8fdacacffeb1143d89e5d79fb92625b69362",
+      "source": "app/src/main/res/raw/guided_meditation.mp3"
+    },
+    {
+      "path": "audio/shimmer.wav",
+      "sha256": "8336b073e21c641541071f77c64d8a3e77af2b1881c5b4d7614483a261c6d3c4",
+      "source": "app/src/main/res/raw/shimmer.wav"
+    },
+    {
+      "path": "audio/shimmer_a.flac",
+      "sha256": "51826f779677806333d0da3d5d48b59f9bfecc0b7910d62a280ab4c9933e98f6",
+      "source": "app/src/main/res/raw/shimmer_a.flac"
+    },
+    {
+      "path": "audio/shimmer_b.flac",
+      "sha256": "eb19c3445c5e29abc11e2c60ec417dd6220a2c0a6284e4dd944c61d63ab69f8b",
+      "source": "app/src/main/res/raw/shimmer_b.flac"
+    },
+    {
+      "path": "audio/singing_bowl.wav",
+      "sha256": "9b7914d30e23ebb8e3c2bc033ccdee03cf96200768525bcd4f88b134d49399d0",
+      "source": "app/src/main/res/raw/singing_bowl.wav"
+    },
+    {
+      "path": "audio/singing_bowl_a.flac",
+      "sha256": "5610c107024dc9d135eba28cb0455eeb53e87f0fefb96ed619ef8a7555ad98ba",
+      "source": "app/src/main/res/raw/singing_bowl_a.flac"
+    },
+    {
+      "path": "audio/singing_bowl_b.flac",
+      "sha256": "5341f8adb005297c39c7b309bfae8fef8ce065ba85f368bc73b6e429572294ed",
+      "source": "app/src/main/res/raw/singing_bowl_b.flac"
+    },
+    {
+      "path": "audio/temple.wav",
+      "sha256": "f8922ccaa1b43f220c20a189332d3fb2cfe5c805dcf836830c5cf9141bab71ad",
+      "source": "app/src/main/res/raw/temple.wav"
+    },
+    {
+      "path": "audio/temple_a.flac",
+      "sha256": "16ed7247c14e1eb3c9088fefead286d25d27c8ec0dbaddbfadf647884976ded5",
+      "source": "app/src/main/res/raw/temple_a.flac"
+    },
+    {
+      "path": "audio/temple_b.flac",
+      "sha256": "f4dfa5b6d6bc559d90d3eb5c2f61fcd611365ed60f0b94d2cb4d1d0b80574a4f",
+      "source": "app/src/main/res/raw/temple_b.flac"
+    },
+    {
+      "path": "audio/wood.wav",
+      "sha256": "0858c3200828911ab2a6abb46d8878e14505fc88c624275638940d12e08b2d58",
+      "source": "app/src/main/res/raw/wood.wav"
+    },
+    {
+      "path": "audio/wood_a.flac",
+      "sha256": "17d31922d41b74b608ab867e12494826863f0c41e31490ebe53d97902b1d8f48",
+      "source": "app/src/main/res/raw/wood_a.flac"
+    },
+    {
+      "path": "audio/wood_b.flac",
+      "sha256": "f5dc43e6dbcc643614d2f860489d4354fc6a2d35cbbc663bd9485abf42bf618b",
+      "source": "app/src/main/res/raw/wood_b.flac"
+    }
+  ]
+}
