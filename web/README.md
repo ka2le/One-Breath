@@ -27,3 +27,6 @@ Roboto is bundled locally from the official `google/fonts` `ofl/roboto` distribu
 Audio is the app owner's approved distributable runtime material, reused under the user's explicit website authorization. This repository does not grant a new standalone voice/model or third-party redistribution licence. Do not reuse the clips outside this app without checking rights. Chimes include the app's original synthesized WAV cues and the sixteen supplied comparison FLACs, unchanged. Screenshot references use synthetic test data; see the durable reference index for provenance and portfolio caveats.
 
 Verification evidence and publication details are recorded in [VERIFICATION.md](VERIFICATION.md).
+
+
+The separate 4 December matching pass uses the verified native minute/chime editors. Fresh installs now share Android's ten-entry interval queue; existing browser data is preserved. Chime addition uses the native catalogue → new occurrence flow, with Back returning to the queue. Preset information returns to the preset list; naming stays available while running, and loading waits until paused. Fullscreen updates its single Settings action in place so focus and scroll survive browser exits; request failures appear within the open sheet. See VERIFICATION.md and the local reference index for evidence.

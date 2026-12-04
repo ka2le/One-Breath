@@ -66,10 +66,16 @@ export const timerDefault = () => ({
   cues: {
     start: [{ sound: "double_b" }],
     interval: [
-      { sound: "chime" },
-      { sound: "bowl" },
+      { sound: "temple" },
       { sound: "wood" },
+      { sound: "singing_bowl_a" },
+      { sound: "wood_b" },
+      { sound: "chime_b" },
+      { sound: "chime_a" },
+      { sound: "wood_a" },
       { vibration: "double" },
+      { sound: "bowl_a" },
+      { sound: "temple_a" },
     ],
     end: [{ sound: "double" }],
   },

@@ -175,7 +175,7 @@ button:active:not(:disabled) {
   background: var(--panel);
   color: var(--quiet);
   font-size: 15px;
-  min-height: 46px;
+  min-height: 48px;
 }
 .quick button.selected {
   background: #b3c9b81f;
@@ -227,6 +227,12 @@ input[type="checkbox"] {
   margin: 0 0 10px;
   font-size: 14px;
   line-height: 1.5;
+}
+#sheet-status {
+  color: #e5b3ac;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0;
 }
 dialog {
   border: 0;
@@ -330,6 +336,9 @@ dialog header {
   background: #b3c9b812;
   pointer-events: none;
 }
+.wheel-wrap:has(.wheel-interval):before {
+  right: 80px;
+}
 .wheel-unit {
   color: var(--quiet);
   min-width: 48px;
@@ -407,7 +416,7 @@ dialog header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--sage);
+  color: var(--paper);
   scroll-margin-top: 12px;
 }
 .queue {
@@ -420,7 +429,10 @@ dialog header {
   align-items: center;
   gap: 0;
   min-height: 52px;
-  border-bottom: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #10171880;
+  margin-bottom: 4px;
   font-size: 14px;
 }
 .queue-row .entry-name {
@@ -428,6 +440,15 @@ dialog header {
   min-width: 0;
   padding: 8px 0;
   overflow-wrap: anywhere;
+}
+.entry-name svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: middle;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.5;
 }
 .queue-row .grip {
   color: var(--quiet);
@@ -443,6 +464,11 @@ dialog header {
 .queue-section {
   margin-bottom: 20px;
   min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+.queue-section:last-child {
+  border-bottom: 0;
 }
 .queue-section.over {
   background: #b3c9b814;
@@ -452,7 +478,6 @@ dialog header {
   display: flex;
   flex-direction: column;
   margin-top: 12px;
-  border-top: 1px solid var(--line);
 }
 .picker-switch {
   display: flex;
@@ -460,17 +485,42 @@ dialog header {
   gap: 16px;
 }
 .picker-options {
-  max-height: 240px;
-  overflow: auto;
+  display: grid;
+  gap: 8px;
 }
 .pick-option {
   display: flex;
   align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #10171880;
 }
 .pick-option > button:first-child {
   flex: 1;
   text-align: left;
   padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pick-option > button:first-child svg {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.7;
+}
+dialog[data-kind="chimes"][data-picker="true"] header #sheet-close {
+  order: -1;
+}
+dialog[data-kind="chimes"] #sheet-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--quiet);
 }
 .pick-option .icon {
   color: var(--sage);

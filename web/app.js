@@ -42,6 +42,7 @@ let message = state.session
   sheetType = null,
   deletion = null,
   picker = null,
+  queueScroll = 0,
   preview = null,
   reorder = null,
   toastTimer,
@@ -104,10 +105,16 @@ function save() {
   }
 }
 function notify(text) {
-  $("#toast").textContent = text;
-  $("#toast").style.display = "block";
+  const inSheet = $("#sheet").open;
+  $("#sheet-status").hidden = !inSheet;
+  $("#sheet-status").textContent = inSheet ? text : "";
+  $("#toast").textContent = inSheet ? "" : text;
+  $("#toast").style.display = inSheet ? "none" : "block";
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("#toast").style.display = "none"), 4500);
+  toastTimer = setTimeout(() => {
+    $("#toast").style.display = "none";
+    $("#sheet-status").hidden = true;
+  }, 4500);
 }
 function editable() {
   return !["running", "preparing"].includes(state.session?.status);
@@ -280,7 +287,7 @@ $("#reset").innerHTML = icon("reset");
 $("#stop").innerHTML = icon("stop");
 $("#sheet-close").innerHTML = icon("close");
 $("#sheet-info").innerHTML = icon("info");
-$("#sheet-info").onclick = () => openSheet("info");
+$("#sheet-info").onclick = () => openSheet("preset-info");
 $("#play").onclick = () =>
   state.session?.status === "running" || preparing ? pause() : start();
 $("#stop").onclick = stop;
@@ -350,8 +357,7 @@ function render() {
     "aria-valuetext",
     c.interval ? `Every ${intervalLabel(c.interval)}` : "Off",
   );
-  $("#presets").disabled = !canEdit;
-  for (const selector of ["#time", "#pause-value", "#mix", "#interval", "#presets"])
+  for (const selector of ["#time", "#pause-value", "#mix", "#interval"])
     $(selector).setAttribute("aria-description", canEdit ? "" : "Pause meditation before changing settings.");
   $("#status").hidden = !message && !preparing;
   $("#status").textContent = message || (preparing ? "Preparing audio…" : "");
@@ -469,10 +475,26 @@ sheetHandle.onpointercancel = () => {
   $("#sheet").style.transform = "";
 };
 function backOrClose() {
+  if (sheetType === "preset-info") {
+    namingPreset = false;
+    openSheet("presets");
+    $("#sheet-info").focus();
+    return;
+  }
   if (sheetType === "presets" && namingPreset) {
     namingPreset = false;
     renderPresets();
     $("#new-preset")?.focus();
+    return;
+  }
+  if (sheetType === "chimes" && picker) {
+    const event = picker.event;
+    picker = null;
+    preview = null;
+    if (editable()) engine.stopSources();
+    renderChimes();
+    $("#sheet").scrollTop = queueScroll;
+    $(`[data-event="${event}"] [data-add]`)?.focus();
     return;
   }
   closeSheet();
@@ -495,18 +517,18 @@ function openSheet(type) {
   preview = null;
   picker = null;
   sheetType = type;
-  $("#sheet").dataset.kind = type;
+  $("#sheet").dataset.kind = type === "preset-info" ? "presets" : type;
+  $("#sheet").setAttribute("aria-label", {
+    presets: "Meditation presets", "preset-info": "About meditation presets",
+    settings: "Settings", time: "Meditation duration", chimes: "Chimes", info: "How it works",
+  }[type]);
+  $("#sheet-status").hidden = true;
   $("#sheet-info").hidden = type !== "presets";
-  $("#sheet-close").innerHTML = icon("close");
-  $("#sheet-close").setAttribute("aria-label", "Close");
-  $("#sheet-close").dataset.tip = "Close";
-  $("#sheet-label").textContent = {
-    presets: "",
-    settings: "",
-    time: "",
-    chimes: "Chimes",
-    info: "How it works",
-  }[type];
+  const back = type === "preset-info";
+  $("#sheet-close").innerHTML = icon(back ? "back" : "close");
+  $("#sheet-close").setAttribute("aria-label", back ? "Back to presets" : "Close");
+  $("#sheet-close").dataset.tip = back ? "Back to presets" : "Close";
+  $("#sheet-label").textContent = "";
   $("#sheet-body").innerHTML = "";
   if (!$("#sheet").open) $("#sheet").showModal();
   renderSheet();
@@ -523,18 +545,19 @@ function renderSheet() {
   if (sheetType === "settings") {
     body.innerHTML = '<div class="menu"></div>';
     const list = body.firstChild;
+    const fullscreenAction = menuAction("Fullscreen", "fullscreen", fullscreen);
+    fullscreenAction.dataset.fullscreen = "";
     list.append(
       menuAction("Chimes", "bell", () => openSheet("chimes")),
       menuAction("How it works", "info", () => openSheet("info")),
-      menuAction(
-        document.fullscreenElement ? "Exit fullscreen" : "Fullscreen",
-        document.fullscreenElement ? "exit" : "fullscreen",
-        fullscreen,
-      ),
+      fullscreenAction,
       menuAction("Export backup", "download", backup),
       menuAction("Restore backup", "upload", restore),
     );
+    syncFullscreenAction();
   }
+  if (sheetType === "preset-info")
+    body.innerHTML = `<div class="notes"><p>Presets are optional snapshots of duration, interval and all Start, Interval and End sounds and vibrations. Your normal settings and Play work without a preset.</p><p>Tap a preset name to rename it in place. Names save as you type. Tap its row to load it into your usual controls. Edit there, then use Save changes beside that preset to replace its settings. Save current as preset makes another copy.</p><p>Breath and Body Scan use whole-second practice pauses. Tap the clock to change them, including the silence already in the ten-minute practice. Lower values shorten it; zero keeps complete speech, natural joins and the protected closing. Shortcuts choose the nearest whole-second pause and the clock shows the actual total. Breath’s Mix it up varies openings and middle order. Body Scan stays feet to head. Default keeps your timer setup.</p><p>Loading never starts meditation. It replaces a paused session with the selected setup, ready for Play. Pause before switching a running session. Editing a paused setup also returns it to ready. Deleting a preset leaves your current settings unchanged. Undo restores the most recently deleted snapshot without loading it.</p></div>`;
   if (sheetType === "info")
     body.innerHTML = `<div class="notes"><p>Tap the clock for the snapping minute or practice-pause wheel. Settings apply immediately. Pause before changing a running practice. A changed paused setup returns to Play without a completion.</p><p>Presets are optional snapshots. Names edit in place; load using the row, then save changes back explicitly. Loading never starts playback. Breath can mix approved openings and middle sections once per session. Body Scan keeps feet-to-head order. Guided cues stay Double at Start and End, without intervals.</p><p>Each sound or vibration is an ordered occurrence. Entries rotate separately for Start, Interval and End. Duplicates keep their own positions; previews do not advance rotation. Drag a grip to move an entry, or tap it for movement controls. An empty section is silent. New cues replace the previous tail. Resume is quiet.</p><p>Audio is prepared after Play. Keep this page open for playback. Browsers and mobile screen locks can suspend or stop audio; this page cannot offer Android’s background-service guarantee. Interruptions pause for explicit Resume. Reopening restores the last checkpoint paused, without skipping unheard guidance. Headphone removal behavior depends on your browser. Vibration is available only in browsers with vibration support; strength and fades differ from Android.</p><p>Settings, presets and daily practice aggregates stay in this browser. Export a backup before clearing site data. There is no account, analytics, backend or automatic phone sync. Guided audio is downloaded from this static site on first use.</p></div>`;
   if (sheetType === "time") renderWheel();
@@ -552,7 +575,8 @@ let wheelSync = false,
   wheelTimer;
 const presetDrafts = new Map();
 let newPresetDraft = "",
-  namingPreset = false;
+  namingPreset = false,
+  presetScroll = 0;
 function renderWheel() {
   const c = state.config,
     guided = !!c.guided,
@@ -688,17 +712,18 @@ function renderPresets() {
   );
   $("#sheet-close").dataset.tip = namingPreset ? "Back to presets" : "Close";
   const body = $("#sheet-body"),
-    old = body.querySelector(".preset-list")?.scrollTop || 0;
+    old = body.querySelector(".preset-list")?.scrollTop ?? presetScroll;
   body.innerHTML = `${deletion ? `<div class="undo"><span>Deleted ${escape(deletion.preset.name)}</span><button id="undo">Undo</button>${iconButton("close", "Dismiss undo", 'id="dismiss-undo"')}</div>` : ""}<div class="preset-list">${state.presets
     .map((p) => {
       const unchanged =
         JSON.stringify(p.config) === JSON.stringify(state.config);
-      return `<div class="preset" data-id="${p.id}"><div class="preset-content"><input aria-label="Preset name ${escape(p.name)}" value="${escape(presetDrafts.get(p.id) ?? p.name)}" maxlength="80"><button class="load" aria-label="Load preset ${escape(p.name)}">${p.config.guided ? clock(duration(p.config)) : `${p.config.minutes} min`}<span>${icon(p.config.interval ? "bell" : "mute")} ${intervalLabel(p.config.interval)}</span></button></div>${state.editing === p.id ? iconButton(unchanged ? "check" : "save", unchanged ? `${p.name} is saved` : `Save changes to ${p.name}`, `data-save ${unchanged ? "disabled" : ""}`) : ""}${iconButton("close", `Delete preset ${p.name}`, "data-delete")}</div>`;
+      return `<div class="preset" data-id="${p.id}"><div class="preset-content"><input aria-label="Preset name ${escape(p.name)}" value="${escape(presetDrafts.get(p.id) ?? p.name)}" maxlength="80"><button class="load" aria-label="Load preset ${escape(p.name)}" ${editable() ? "" : 'disabled aria-description="Pause meditation before switching presets."'}>${p.config.guided ? clock(duration(p.config)) : `${p.config.minutes} min`}<span>${icon(p.config.interval ? "bell" : "mute")} ${intervalLabel(p.config.interval)}</span></button></div>${state.editing === p.id ? iconButton(unchanged ? "check" : "save", unchanged ? `${p.name} is saved` : `Save changes to ${p.name}`, `data-save ${unchanged ? "disabled" : ""}`) : ""}${iconButton("close", `Delete preset ${p.name}`, "data-delete")}</div>`;
     })
     .join(
       "",
     )}</div>${state.config.guided && !state.presets.some((p) => !p.config.guided) ? '<button id="use-timer" class="text-action">Use timer</button>' : ""}${namingPreset ? `<form class="name-new"><input aria-label="New preset name" placeholder="Name" maxlength="80" value="${escape(newPresetDraft)}"><button class="icon" aria-label="Save current as preset" ${newPresetDraft.trim() ? "" : "disabled"}>${icon("save")}</button></form>` : `<button id="new-preset" class="text-action">${icon("add")}<span>Save current as preset</span></button>`}`;
   $(".preset-list").scrollTop = old;
+  $(".preset-list").onscroll = (e) => (presetScroll = e.target.scrollTop);
   body.querySelectorAll(".preset").forEach((row) => {
     const id = row.dataset.id,
       input = row.querySelector("input");
@@ -801,6 +826,13 @@ function entryName(item) {
     .filter(Boolean)
     .join(" · ");
 }
+function entryLabel(item) {
+  const sound = sounds.find((s) => s[0] === item.sound)?.[1];
+  const vibration = item.vibration &&
+    item.vibration[0].toUpperCase() + item.vibration.slice(1);
+  return (vibration ? icon("vibrate") : "") +
+    escape([sound, vibration].filter(Boolean).join(" · "));
+}
 async function editCues(fn) {
   const scroll = $("#sheet").scrollTop;
   checkpoint();
@@ -833,6 +865,14 @@ async function editCues(fn) {
   $("#sheet").scrollTop = scroll;
 }
 function renderChimes() {
+  const pickerControlFocus = document.activeElement?.dataset.pickerType;
+  $("#sheet-close").innerHTML = icon(picker ? "back" : "close");
+  $("#sheet-close").setAttribute("aria-label", picker ? "Back to chimes" : "Close");
+  $("#sheet-close").dataset.tip = picker ? "Back to chimes" : "Close";
+  $("#sheet").dataset.picker = String(!!picker);
+  $("#sheet-label").innerHTML = picker
+    ? `<span>${picker.event[0].toUpperCase() + picker.event.slice(1)}</span><div class="picker-switch">${iconButton("bell", "Sounds", 'data-picker-type="sound" aria-pressed="' + (picker.type === "sound") + '"')}${iconButton("vibrate", "Vibrations", 'data-picker-type="vibration" aria-pressed="' + (picker.type === "vibration") + '"')}</div>`
+    : "";
   const body = $("#sheet-body"),
     disabled = !!state.config.guided,
     pickerScroll = body.querySelector(".picker-options")?.scrollTop || 0,
@@ -854,7 +894,7 @@ function renderChimes() {
     );
   body.innerHTML = disabled
     ? '<div class="notes"><p>Guided practices use Double at Start and End, without interval cues.</p></div>'
-    : `<div class="queues">${["start", "interval", "end"]
+    : picker ? pickerHTML() : `<div class="queues">${["start", "interval", "end"]
         .map(
           (event) =>
             `<section class="queue-section" data-event="${event}"><div class="queue-head"><span>${event[0].toUpperCase() + event.slice(1)}</span>${iconButton("add", `Add ${event} sound or vibration`, "data-add")}</div>${state.config.cues[event].length ? "" : `<div class="empty-queue" aria-label="${event} sound Off">${icon("mute")}</div>`}<ol class="queue">${state.config.cues[
@@ -862,7 +902,7 @@ function renderChimes() {
             ]
               .map(
                 (item, i) =>
-                  `<li class="queue-row" draggable="true" data-index="${i}">${iconButton("grip", `Move ${entryName(item)}`, "data-move")}<span class="entry-name">${escape(entryName(item))}</span>${iconButton(preview === `${event}:${i}` ? "stop" : "play", `Preview ${entryName(item)}`, "data-preview " + (!editable() ? "disabled" : ""))}${iconButton("close", `Remove ${entryName(item)}`, "data-remove")}</li>${
+                  `<li class="queue-row" draggable="true" data-index="${i}">${iconButton("grip", `Move ${entryName(item)}`, "data-move")}<span class="entry-name">${entryLabel(item)}</span>${iconButton(preview === `${event}:${i}` ? "stop" : "play", `Preview ${entryName(item)}`, "data-preview " + (!editable() ? "disabled" : ""))}${iconButton("close", `Remove ${entryName(item)}`, "data-remove")}</li>${
                     reorder?.event === event && reorder.index === i
                       ? `<li class="reorder" data-index="${i}">${i > 0 ? iconButton("up", "Move earlier", "data-up") : ""}${i < state.config.cues[event].length - 1 ? iconButton("down", "Move later", "data-down") : ""}${[
                           "start",
@@ -882,12 +922,13 @@ function renderChimes() {
               )
               .join(
                 "",
-              )}</ol>${picker?.event === event ? pickerHTML() : ""}</section>`,
+              )}</ol></section>`,
         )
         .join("")}</div>`;
   body.querySelectorAll(".queue-section").forEach((section) => {
     const event = section.dataset.event;
     section.querySelector("[data-add]").onclick = () => {
+      queueScroll = $("#sheet").scrollTop;
       picker = picker?.event === event ? null : { event, type: "sound" };
       state.lastChimeEvent = event;
       save();
@@ -1029,7 +1070,7 @@ function renderChimes() {
       };
     }
   });
-  body.querySelectorAll("[data-picker-type]").forEach(
+  $("#sheet").querySelectorAll("[data-picker-type]").forEach(
     (b) =>
       (b.onclick = () => {
         picker.type = b.dataset.pickerType;
@@ -1039,15 +1080,22 @@ function renderChimes() {
   );
   body.querySelectorAll("[data-pick]").forEach(
     (b) =>
-      (b.onclick = () =>
-        editCues(() => {
+      (b.onclick = async () => {
+        const event = picker.event;
+        await editCues(() => {
           const item =
             picker.type === "sound"
               ? { sound: b.dataset.pick }
               : { vibration: b.dataset.pick };
           state.config.cues[picker.event].push(item);
           state.rotation[picker.event] = -1;
-        })),
+          picker = null;
+        });
+        $("#sheet").scrollTop = queueScroll;
+        const row = $(`[data-event="${event}"] .queue-row:last-child`);
+        row?.scrollIntoView({ block: "nearest" });
+        row?.querySelector("[data-move]")?.focus({ preventScroll: true });
+      }),
   );
   body.querySelectorAll("[data-pick-preview]").forEach(
     (b) =>
@@ -1063,11 +1111,8 @@ function renderChimes() {
         }
       }),
   );
-  body.querySelector("[data-picker-close]")?.addEventListener("click", () => {
-    picker = null;
-    if (editable()) engine.stopSources();
-    renderChimes();
-  });
+  if (pickerControlFocus)
+    $("#sheet").querySelector(`[data-picker-type="${pickerControlFocus}"]`)?.focus({ preventScroll: true });
   if (body.querySelector(".picker-options"))
     body.querySelector(".picker-options").scrollTop = pickerScroll;
   if (focused)
@@ -1101,7 +1146,7 @@ function pickerHTML() {
           k,
           k[0].toUpperCase() + k.slice(1),
         ]);
-  return `<div class="picker"><div class="picker-switch">${iconButton("sound", "Sounds", 'data-picker-type="sound" aria-pressed="' + (picker.type === "sound") + '"')}${iconButton("vibrate", "Vibrations", 'data-picker-type="vibration" aria-pressed="' + (picker.type === "vibration") + '"')}${iconButton("close", "Close picker", "data-picker-close")}</div><div class="picker-options">${choices.map(([id, label]) => `<div class="pick-option"><button data-pick="${id}" aria-label="Add ${escape(label)}">${escape(label)}</button>${iconButton("play", `Preview ${label}`, `data-pick-preview="${id}" ${editable() ? "" : "disabled"}`)}</div>`).join("")}</div></div>`;
+  return `<div class="picker"><div class="picker-options">${choices.map(([id, label]) => `<div class="pick-option"><button data-pick="${id}" aria-label="Add ${escape(label)}"><span>${escape(label)}</span>${icon("add")}</button>${iconButton("play", `Preview ${label}`, `data-pick-preview="${id}" ${editable() ? "" : "disabled"}`)}</div>`).join("")}</div></div>`;
 }
 async function fullscreen() {
   try {
@@ -1112,11 +1157,16 @@ async function fullscreen() {
   } catch (e) {
     notify(e.message || "Fullscreen was denied by this browser.");
   }
-  if (sheetType === "settings") renderSheet();
+  syncFullscreenAction();
 }
-document.addEventListener("fullscreenchange", () => {
-  if (sheetType === "settings") renderSheet();
-});
+function syncFullscreenAction() {
+  const action = $("[data-fullscreen]");
+  if (!action) return;
+  const active = !!document.fullscreenElement;
+  action.innerHTML = icon(active ? "exit" : "fullscreen") +
+    (active ? "Exit fullscreen" : "Fullscreen");
+}
+document.addEventListener("fullscreenchange", syncFullscreenAction);
 function backup() {
   checkpoint();
   const blob = new Blob(
