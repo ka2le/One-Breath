@@ -6,22 +6,50 @@ data class MeditationConfiguration(
     val intervalSeconds: Int,
     val cues: Map<ChimeEvent, ChimeCue>,
     val guidedAudioId: String? = null,
-    val mixItUp: Boolean = false
+    val mixItUp: Boolean = false,
+    val guidedPauseSeconds: Int? = null
 ) {
-    val durationMs: Long get() = GuidedMeditations.find(guidedAudioId)?.durationMs ?: minutes * 60_000L
+    val durationMs: Long get() = GuidedMeditations.find(guidedAudioId)?.let {
+        GuidedPauses.durationMs(it.id,guidedPauseSeconds ?: GuidedPauses.defaultSeconds(it.id))
+    } ?: minutes * 60_000L
     fun normalized(): MeditationConfiguration {
         val recording = GuidedMeditations.find(guidedAudioId)
-        val duration = if(recording != null) ((recording.durationMs + 59_999) / 60_000).toInt() else minutes.coerceIn(1, 180)
+        val pause = recording?.let { GuidedPauses.normalize(it.id,guidedPauseSeconds ?: GuidedPauses.defaultSeconds(it.id)) }
+        val duration = if(recording != null) ((durationMs + 59_999) / 60_000).toInt() else minutes.coerceIn(1, 180)
         return MeditationConfiguration(duration, if(recording != null) 0 else snapChime(intervalSeconds, duration),
             ChimeEvent.entries.associateWith { event ->
                 if(recording != null && event == ChimeEvent.INTERVAL) ChimeCue(ChimeSound.OFF)
                 else if(recording != null) ChimeCue(ChimeSound.DOUBLE)
                 else ChimeCue((cues[event] ?: defaultCue(event)).entries.filterNot { it.silent }.toList())
-            }, recording?.id, mixItUp && recording?.id == GuidedMeditations.first.id)
+            }, recording?.id, mixItUp && recording?.id == GuidedMeditations.first.id, pause)
     }
 }
 
-data class MeditationPreset(val id: String, val name: String, val configuration: MeditationConfiguration)
+/** Saved setup and durable working copy; neither contains playback state. */
+data class MeditationPreset(
+    val id: String,
+    val name: String,
+    val configuration: MeditationConfiguration,
+    val current: MeditationConfiguration = configuration
+) {
+    /** Historical starter identity for migrations only; it confers no protection or type. */
+    val isStarter get() = id in setOf("default-timer", "guided-meditation", "body-scan")
+    val changed get() = current != configuration
+    fun edited(value: MeditationConfiguration) = copy(current = value.normalized())
+    fun saved() = copy(configuration = current.normalized())
+    fun reset() = copy(current = configuration)
+}
+
+/** Seed starter examples only during the legacy working-copy upgrade, never on every launch. */
+fun List<MeditationPreset>.withBasePresets(): List<MeditationPreset> {
+    var result = this
+    listOf(
+        MeditationPreset("default-timer", "Default", initialTimerConfiguration().normalized()),
+        MeditationPreset("guided-meditation", "Breath", guidedConfiguration(GuidedMeditations.defaultBreath).normalized()),
+        MeditationPreset("body-scan", "Body Scan", guidedConfiguration(GuidedMeditations.defaultBodyScan).normalized())
+    ).forEach { base -> if(result.none { it.id == base.id }) result = result + base }
+    return result
+}
 
 /** Only the latest deletion is recoverable; it contains no live editor/session state. */
 data class PresetDeletion(val preset: MeditationPreset, val index: Int) {

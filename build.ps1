@@ -7,9 +7,9 @@ if (-not $env:JAVA_HOME) { throw 'Set JAVA_HOME to JDK 21, or select JDK 21 in A
 Push-Location -LiteralPath $projectRoot
 try {
     New-Item -ItemType Directory -Force -Path '.signing','dist' | Out-Null
-    $tasks = if ($SkipChecks) { @('assembleDebug') } else { @('testDebugUnitTest','lintDebug','assembleDebug') }
+    $tasks = if ($SkipChecks) { @('assembleRelease') } else { @('testDebugUnitTest','lintDebug','assembleRelease') }
     & .\gradlew.bat @tasks --console=plain
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed: $LASTEXITCODE" }
-    Copy-Item -LiteralPath 'app\build\outputs\apk\debug\app-debug.apk' -Destination 'dist\1Breath.apk'
+    Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination 'dist\1Breath.apk'
     Write-Output "APK: $(Join-Path $projectRoot 'dist\1Breath.apk')"
 } finally { Pop-Location }

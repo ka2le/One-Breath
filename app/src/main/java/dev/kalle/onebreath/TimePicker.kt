@@ -32,36 +32,35 @@ import kotlin.math.roundToInt
 
 /** Duration and interval edits apply immediately without closing the sheet. */
 @Composable
-fun TimePicker(value: Int, chime: Int, onDismiss: () -> Unit, onChange: (minutes: Int, chime: Int) -> Unit) {
+fun TimePicker(value: Int, chime: Int, onChange: (minutes: Int, chime: Int) -> Unit) {
     val fittedBell=snapChime(chime,value)
     fun duration(minutes: Int) {
         onChange(minutes,resizeChime(fittedBell,value,minutes))
     }
     var reset by remember { mutableIntStateOf(0) }
-    SettingsSheet(onDismissRequest=onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal=28.dp).padding(bottom=28.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(240.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center) {
-                    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=0.08f)))
-                    Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
-                        NumberWheel(value,1..180,reset,Modifier.weight(1f)) { duration(it) }
-                        Text("min",fontSize=15.sp,color=Quiet,modifier=Modifier.width(48.dp))
-                    }
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().height(240.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=0.08f)))
+                Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
+                    NumberWheel(value,1..180,reset,Modifier.weight(1f)) { duration(it) }
+                    Text("min",fontSize=15.sp,color=Quiet,modifier=Modifier.width(48.dp))
                 }
-                Spacer(Modifier.width(12.dp))
-                ChimeSlider(value,fittedBell,Modifier.width(72.dp).fillMaxHeight()) { onChange(value,it) }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf(5,10,20,30).forEach { minutes ->
-                    FilterChip(selected=value==minutes,onClick={ duration(minutes); reset++ },
-                        label={ Text("$minutes",fontSize=15.sp) },modifier=Modifier.weight(1f).heightIn(min=48.dp)
-                            .semantics {contentDescription="$minutes minute preset"},
-                        colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
-                }
+            Spacer(Modifier.width(12.dp))
+            ChimeSlider(value,fittedBell,Modifier.width(72.dp).fillMaxHeight()) { onChange(value,it) }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf(5,10,20,30).forEach { minutes ->
+                FilterChip(selected=value==minutes,onClick={ duration(minutes); reset++ },
+                    label={ Text("$minutes",fontSize=15.sp) },modifier=Modifier.weight(1f).heightIn(min=48.dp)
+                        .semantics {contentDescription="$minutes minute preset"},
+                    colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
             }
         }
     }
 }
+
 
 /** Vertical slider over practical second/minute intervals that fit the duration. Off is at the bottom. */
 @Composable
@@ -103,7 +102,8 @@ private fun ChimeSlider(minutes: Int, value: Int, modifier: Modifier, onChange: 
 
 @Composable
 fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
-    description: String = "Meditation minutes wheel", unit: String = "minutes", height: Dp = 240.dp, onSelect: (Int) -> Unit) {
+    description: String = "Meditation minutes wheel", unit: String = "minutes", height: Dp = 240.dp,
+    valueText: (Int) -> String = { it.toString() }, onSelect: (Int) -> Unit) {
     val state=rememberLazyListState(initialFirstVisibleItemIndex=value-range.first)
     val selected by rememberUpdatedState(onSelect)
     var synchronizing by remember { mutableStateOf(false) }
@@ -134,7 +134,7 @@ fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
     }
     LazyColumn(modifier.height(height).semantics {
         contentDescription=description
-        stateDescription="$value $unit"
+        stateDescription="${valueText(value)} $unit"
         customActions=listOf(
             CustomAccessibilityAction("Increase $unit") { pick((value+1).coerceAtMost(range.last)); true },
             CustomAccessibilityAction("Decrease $unit") { pick((value-1).coerceAtLeast(range.first)); true })
@@ -145,7 +145,7 @@ fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
             Box(Modifier.fillMaxWidth().height(48.dp).clickable {
                 pick(number)
             },contentAlignment=Alignment.Center) {
-                Text("$number",fontSize=if(number==value) 36.sp else 25.sp,
+                Text(valueText(number),fontSize=if(number==value) 36.sp else 25.sp,
                     fontWeight=FontWeight.Light,color=if(number==value) Sage else Quiet.copy(alpha=.45f))
             }
         }

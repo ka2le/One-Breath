@@ -41,6 +41,7 @@ class AppPauseService : Service() {
     private data class Event(val time: Long, val type: Int, val pkg: String, val activity: String?)
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            breathStore.budsVisible = false
             dismiss(); visits.reset(); cursor = System.currentTimeMillis(); epoch = cursor; seen.clear()
         }
     }
@@ -94,6 +95,7 @@ class AppPauseService : Service() {
                 if (!pausePermissionsGranted()) { stopMonitoring(); break }
                 val now = System.currentTimeMillis()
                 if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+                    breathStore.budsVisible = false
                     dismiss(); visits.reset(); seen.clear(); cursor = now; epoch = now
                     delay(1000); continue
                 }
@@ -112,10 +114,14 @@ class AppPauseService : Service() {
                 for (event in events) if (seen.add(event)) {
                     when (event.type) {
                         UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                            val buds = event.pkg == ListeningProvider.BUDS
+                            val sameListeningStart = buds && breathStore.listeningVisitCounted
                             // Only a package transition starts another visit; activities/IME and rule rechecks do not.
                             if (event.pkg != visits.foreground && !allActive() && breathStore.enabled.value &&
                                 event.pkg in breathStore.selected.value && event.pkg !in protectedPackages())
-                                breathStore.recordRepeatOpen(event.pkg)
+                                if (!sameListeningStart) breathStore.recordRepeatOpen(event.pkg)
+                            breathStore.budsVisible = buds
+                            if (!buds) breathStore.listeningVisitCounted = false
                             visits.resumed(event.pkg, event.activity, targetsFor(event.pkg), true, unlocked())
                         }
                         UsageEvents.Event.MOVE_TO_BACKGROUND -> visits.paused(event.pkg, event.activity, SystemClock.elapsedRealtime())
@@ -123,6 +129,7 @@ class AppPauseService : Service() {
                 }
                 seen.removeAll { it.time < now - 4000 }
                 visits.settle(SystemClock.elapsedRealtime())
+                if (visits.foreground != ListeningProvider.BUDS) breathStore.budsVisible = false
                 recheckRules()
                 if (visits.pending != overlayPackage || (visits.pending != null && overlayAll != allActive())) {
                     dismiss()
@@ -224,7 +231,7 @@ class AppPauseService : Service() {
     }
     private fun dismiss() { overlay?.let { runCatching { windows.removeViewImmediate(it) } }; overlay = null; overlayPackage = null }
     private fun stopMonitoring() { _running.value = false; dismiss(); visits.reset(); polling?.cancel(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-    override fun onDestroy() { _running.value = false; dismiss(); scope.cancel(); runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
+    override fun onDestroy() { breathStore.budsVisible = false; _running.value = false; dismiss(); scope.cancel(); runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
     override fun onBind(intent: Intent?) = null
     companion object {
         private const val CHANNEL = "app_pauses"

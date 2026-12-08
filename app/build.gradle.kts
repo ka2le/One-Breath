@@ -10,10 +10,11 @@ android {
         applicationId = "dev.kalle.onebreath"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.2"
         testInstrumentationRunner = "dev.kalle.onebreath.BreathChecks"
     }
+    buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("debug"); isDebuggable = false }
     buildFeatures { compose = true }
     // MediaPlayer opens raw audio via file descriptors; FLAC must be stored uncompressed.
     androidResources { noCompress += listOf("flac", "mp3") }

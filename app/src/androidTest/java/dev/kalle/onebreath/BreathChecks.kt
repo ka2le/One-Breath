@@ -37,7 +37,17 @@ class BreathChecks : Instrumentation() {
     private var guidedCompact = false
     private var contextOnly = false
     private var guidedLibrary = false
+    private var glenVoices = false
+    private var presetKeyboard = false
+    private var presetMenu = false
+    private var presetTypes = false
+    private var guidedPauses = false
     override fun onCreate(arguments: Bundle?) {
+        presetTypes = arguments?.getString("checks") == "preset_types"
+        glenVoices = arguments?.getString("checks") == "glen_voices"
+        presetKeyboard = arguments?.getString("checks") == "preset_keyboard"
+        presetMenu = arguments?.getString("checks") == "preset_menu"
+        guidedPauses = arguments?.getString("checks") == "guided_pauses"
         guidedLibrary = arguments?.getString("checks") == "guided_library"
         contextOnly = arguments?.getString("checks") == "context"
         reviewOnly = arguments?.getString("checks") == "review"
@@ -64,7 +74,17 @@ class BreathChecks : Instrumentation() {
         var resultCode=Activity.RESULT_OK
         var resultText=""
         try {
-            if (guidedLibrary || guidedOnly) {
+            if (presetTypes) {
+                resultText = PresetTypeChecks(this).run()
+            } else if (glenVoices) {
+                resultText = GlenVoiceChecks(this).run()
+            } else if (presetKeyboard) {
+                resultText = PresetMenuChecks(this).runKeyboard()
+            } else if (presetMenu) {
+                resultText = PresetMenuChecks(this).run()
+            } else if (guidedPauses) {
+                resultText = GuidedPauseChecks(this).run()
+            } else if (guidedLibrary || guidedOnly) {
                 resultText = GuidedLibraryChecks(this).run()
             } else if (contextOnly) {
                 resultText = ContextChecks(this).run()

@@ -1,6 +1,6 @@
 {
   "source": "Approved Breath v3 and Body Scan A, December 2026",
-  "processing": "Final pace/gain already applied. Copies unchanged; all inserted gaps must be digital silence.",
+  "processing": "Source PCM unchanged. Runtime cosine fades only inspected 80ms residual tails (20ms for the connected upper-arms cut); speech and digital-silent practice gaps retained.",
   "fixed": [
     {
       "resource": "guided_meditation.mp3",
@@ -202,5 +202,619 @@
       "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
       "source": "artifacts\\meditation\\breath-variety-v3-2026-12-02\\phrases\\finish-expanded--day.wav"
     }
-  ]
+  ],
+  "body_scan_recut_phrases": [
+    {
+      "id": "paced-settle",
+      "text": "Take a moment to settle into your seat.",
+      "source": "settle-feet--opening-a",
+      "source_sha256": "e9fc2ee23797d827d59cce08e67b61ff5b2998914922c81f872fc2431339a831",
+      "source_start_frame": 0,
+      "source_end_frame": 135824,
+      "frames": 135824,
+      "sha256": "59e003134ce437f3bdfb9e3102bc73582bfca027739bf805cf6ec08cd454ae8e"
+    },
+    {
+      "id": "paced-feet",
+      "text": "Start with your feet.",
+      "source": "settle-feet--opening-a",
+      "source_sha256": "e9fc2ee23797d827d59cce08e67b61ff5b2998914922c81f872fc2431339a831",
+      "source_start_frame": 135824,
+      "source_end_frame": 247537,
+      "frames": 111713,
+      "sha256": "13b7bcddac724aad875495419ffcc82b83a30b9109d44de04586575aabe08841"
+    },
+    {
+      "id": "settle-feet--shared",
+      "text": "Notice where they touch the floor, or the inside of your socks or shoes. Feel the contact under your heels and toes. There's no particular sensation you need to find. If something feels faint or unclear, you can notice that too.",
+      "source": "settle-feet--shared",
+      "source_sha256": "eca8e1322c1d0e1e86f5ac8832f1632219f4b87303f0a242c788fa3a61fe3071",
+      "source_start_frame": 0,
+      "source_end_frame": 952560,
+      "frames": 952560,
+      "sha256": "eca8e1322c1d0e1e86f5ac8832f1632219f4b87303f0a242c788fa3a61fe3071"
+    },
+    {
+      "id": "paced-ankles",
+      "text": "Move your attention up through your ankles.",
+      "source": "ankles-lower-legs--opening-a",
+      "source_sha256": "d1a0ead1e2f7820b3c3e41d7119e7be4be68fae383e6aeaae812ebf9c32b1082",
+      "source_start_frame": 0,
+      "source_end_frame": 153664,
+      "frames": 153664,
+      "sha256": "3cbfaafbe2dd597db9989a958838ced146057c7bdfa6da34ddec6746b0557c71"
+    },
+    {
+      "id": "paced-lower-legs",
+      "text": "And into your lower legs.",
+      "source": "ankles-lower-legs--opening-a",
+      "source_sha256": "d1a0ead1e2f7820b3c3e41d7119e7be4be68fae383e6aeaae812ebf9c32b1082",
+      "source_start_frame": 153664,
+      "source_end_frame": 277917,
+      "frames": 124253,
+      "sha256": "6859436e0b923d498f77f56ab5b914433391da0e7cb3d383b63fd60aaf1cfe3d"
+    },
+    {
+      "id": "ankles-lower-legs--shared",
+      "text": "Is there warmth, coolness, or a little tingling? Notice whether the feeling stays steady or changes while you pay attention. You don't need to give it a name. Spend a moment feeling what's there.",
+      "source": "ankles-lower-legs--shared",
+      "source_sha256": "b6a55112a69b0c93e8a370ab8ad1e42fb8b8099f1858759b0daa256a32996402",
+      "source_start_frame": 0,
+      "source_end_frame": 777483,
+      "frames": 777483,
+      "sha256": "b6a55112a69b0c93e8a370ab8ad1e42fb8b8099f1858759b0daa256a32996402"
+    },
+    {
+      "id": "paced-knees",
+      "text": "Bring your attention to your knees.",
+      "source": "knees-thighs--opening-a",
+      "source_sha256": "9668fa15df327f266e46df459dde0bdbf0f047a58a51d03eb0aa8fdeed73dfa8",
+      "source_start_frame": 0,
+      "source_end_frame": 127210,
+      "frames": 127210,
+      "sha256": "ea3267645e5cc053579ed97142ab0ec93c4457ec5d72adf1842e80ead3880208"
+    },
+    {
+      "id": "paced-thighs",
+      "text": "Then move slowly up your thighs.",
+      "source": "knees-thighs--opening-a",
+      "source_sha256": "9668fa15df327f266e46df459dde0bdbf0f047a58a51d03eb0aa8fdeed73dfa8",
+      "source_start_frame": 127210,
+      "source_end_frame": 276948,
+      "frames": 149738,
+      "sha256": "d435a173cc80f6e76f34b08d937011cc1219231265f5fb79ebcb6398397f364d"
+    },
+    {
+      "id": "knees-thighs--shared",
+      "text": "Feel where the backs of your legs meet the chair. Where is the pressure strongest? Where does it become lighter? See if you can notice the difference between the part that's supported and the part that isn't.",
+      "source": "knees-thighs--shared",
+      "source_sha256": "71abe106407b34a988626f29e256bb805c20de891513e749728fdae01f18d4a4",
+      "source_start_frame": 0,
+      "source_end_frame": 706923,
+      "frames": 706923,
+      "sha256": "71abe106407b34a988626f29e256bb805c20de891513e749728fdae01f18d4a4"
+    },
+    {
+      "id": "hips-lower-back--opening-a",
+      "text": "Notice your hips and the base of your back.",
+      "source": "hips-lower-back--opening-a",
+      "source_sha256": "e8a0def1e7a3d20d1f42e553c6cd052c1abb9472ccfdddc2f1a29661337fc685",
+      "source_start_frame": 0,
+      "source_end_frame": 168462,
+      "frames": 168462,
+      "sha256": "e8a0def1e7a3d20d1f42e553c6cd052c1abb9472ccfdddc2f1a29661337fc685"
+    },
+    {
+      "id": "paced-hips-detail",
+      "text": "Feel how your weight is supported. Does one side feel different from the other?",
+      "source": "hips-lower-back--shared",
+      "source_sha256": "78fea2ab974c1ab9c219900d33e2022676e1e27a01d4f4ff2cbc9331396b01f6",
+      "source_start_frame": 0,
+      "source_end_frame": 291480,
+      "frames": 291480,
+      "sha256": "28e6c18dfa9e13944fd85b11cc8eaced5161dcaac8af58c20ed08b3870f04aba"
+    },
+    {
+      "id": "paced-return",
+      "text": "If you've been thinking about something else, pick up here. There's no need to go back over any part you missed.",
+      "source": "hips-lower-back--shared",
+      "source_sha256": "78fea2ab974c1ab9c219900d33e2022676e1e27a01d4f4ff2cbc9331396b01f6",
+      "source_start_frame": 291480,
+      "source_end_frame": 668115,
+      "frames": 376635,
+      "sha256": "73b10a423de29c4609f03bb36a95a0259c0fc1d13b49ccb90c4ee76239655b36"
+    },
+    {
+      "id": "belly--opening-a",
+      "text": "Bring your attention to your belly.",
+      "source": "belly--opening-a",
+      "source_sha256": "d8fefb852fc1fb65fa355071916930ea388a38404d25b74d609b6911271672fc",
+      "source_start_frame": 0,
+      "source_end_frame": 135813,
+      "frames": 135813,
+      "sha256": "d8fefb852fc1fb65fa355071916930ea388a38404d25b74d609b6911271672fc"
+    },
+    {
+      "id": "belly--shared",
+      "text": "Can you feel your shirt against your skin? Perhaps there's a waistband, a fold of fabric, or a small patch of warmth. Choose one of those sensations and spend a little time with it.",
+      "source": "belly--shared",
+      "source_sha256": "b6554070c2510ac76987e677d3c4c5aaffc45a2658cf1e12a56dcd004827df14",
+      "source_start_frame": 0,
+      "source_end_frame": 704718,
+      "frames": 704718,
+      "sha256": "b6554070c2510ac76987e677d3c4c5aaffc45a2658cf1e12a56dcd004827df14"
+    },
+    {
+      "id": "paced-chest",
+      "text": "Move up to your chest.",
+      "source": "chest-upper-back--opening-a",
+      "source_sha256": "b98f72d389da302651305cadb7c776d54f69d1a8ec94ed442f57f0fc12d17263",
+      "source_start_frame": 0,
+      "source_end_frame": 81040,
+      "frames": 81040,
+      "sha256": "37697e5d1c951c9fe782f0c0c1fcf62544364ad229c468c94fbaefae22cc9a26"
+    },
+    {
+      "id": "paced-upper-back",
+      "text": "Then include your upper back.",
+      "source": "chest-upper-back--opening-a",
+      "source_sha256": "b98f72d389da302651305cadb7c776d54f69d1a8ec94ed442f57f0fc12d17263",
+      "source_start_frame": 81040,
+      "source_end_frame": 198450,
+      "frames": 117410,
+      "sha256": "3763b36ef93e47aa8f4bf7140a09f06987033465ae84e4e54e46e86a7533ffff"
+    },
+    {
+      "id": "chest-upper-back--shared",
+      "text": "You might notice a small movement as you breathe, or contact with the back of the chair. Which feels clearer right now: the front or the back? Stay with whichever you can feel more easily.",
+      "source": "chest-upper-back--shared",
+      "source_sha256": "4c6771c6acd6c600a0087dfc52ecd4f71bde8606d8dbc8753a8fb54fb4ae20e9",
+      "source_start_frame": 0,
+      "source_end_frame": 748818,
+      "frames": 748818,
+      "sha256": "4c6771c6acd6c600a0087dfc52ecd4f71bde8606d8dbc8753a8fb54fb4ae20e9"
+    },
+    {
+      "id": "hands-arms--opening-a",
+      "text": "Find the feeling in your hands, wherever they're resting.",
+      "source": "hands-arms--opening-a",
+      "source_sha256": "3567d6e77f5aef0e23c1a29f2bd9d1127ec68c709bbed494a44a4f0a1ea6f78a",
+      "source_start_frame": 0,
+      "source_end_frame": 216567,
+      "frames": 216567,
+      "sha256": "3567d6e77f5aef0e23c1a29f2bd9d1127ec68c709bbed494a44a4f0a1ea6f78a"
+    },
+    {
+      "id": "paced-hands-detail",
+      "text": "Notice any contact between your fingers, or between your hands and your clothes. Can you feel the skin on the backs of your hands as well?",
+      "source": "hands-arms--shared",
+      "source_sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "source_start_frame": 0,
+      "source_end_frame": 509872,
+      "frames": 509872,
+      "sha256": "4f45c2271a6e025d48a02414f8a43c618f607d2175a9cc45f2fc651ff36160c1"
+    },
+    {
+      "id": "paced-wrists",
+      "text": "Then move slowly through your wrists.",
+      "source": "hands-arms--shared",
+      "source_sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "source_start_frame": 509872,
+      "source_end_frame": 660924,
+      "frames": 151052,
+      "sha256": "7cd8269616e0520efb8ea717e4d0e613562e82819b4fe0e42266f9e4f979ec53"
+    },
+    {
+      "id": "paced-forearms",
+      "text": "Along your forearms.",
+      "source": "hands-arms--shared",
+      "source_sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "source_start_frame": 660924,
+      "source_end_frame": 762528,
+      "frames": 101604,
+      "sha256": "c69fca6447928ea138bc7752d6c63a67e73da14065919dfb22034e20ef8de93d"
+    },
+    {
+      "id": "paced-elbows",
+      "text": "And up to your elbows.",
+      "source": "hands-arms--shared",
+      "source_sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "source_start_frame": 762528,
+      "source_end_frame": 881284,
+      "frames": 118756,
+      "sha256": "faa89753e3d99488630f06ba80bfde57c94cec02246aad3b6d27a88c0f3938e0"
+    },
+    {
+      "id": "paced-upper-arms",
+      "text": "Continue up your arms.",
+      "source": "upper-arms-shoulders--opening-a",
+      "source_sha256": "8138f36ac110cdd6a474e2d185901917e1e5b4c56e53db16ab6957b410a7fb0c",
+      "source_start_frame": 0,
+      "source_end_frame": 84229,
+      "frames": 84229,
+      "sha256": "057564dd32f65ccc78c16fd9c7f924a0b67859e48a821b96d4035d12e8edb938"
+    },
+    {
+      "id": "paced-shoulders",
+      "text": "To your shoulders.",
+      "source": "upper-arms-shoulders--opening-a",
+      "source_sha256": "8138f36ac110cdd6a474e2d185901917e1e5b4c56e53db16ab6957b410a7fb0c",
+      "source_start_frame": 84229,
+      "source_end_frame": 156996,
+      "frames": 72767,
+      "sha256": "71299dcf4f1b55cc445b9eeb11517fbd0823dde63b9413c51807eaf6e488f626"
+    },
+    {
+      "id": "upper-arms-shoulders--shared",
+      "text": "See whether you can feel their weight. Is there any effort involved in holding them where they are? If you notice tension, first feel what it's like. You can adjust your position if that would be more comfortable.",
+      "source": "upper-arms-shoulders--shared",
+      "source_sha256": "a85712a57b08e52c860f3e8b44a564b2b61bbd28a6e3270595be1d6ca2273e82",
+      "source_start_frame": 0,
+      "source_end_frame": 747054,
+      "frames": 747054,
+      "sha256": "a85712a57b08e52c860f3e8b44a564b2b61bbd28a6e3270595be1d6ca2273e82"
+    },
+    {
+      "id": "neck--opening-a",
+      "text": "Bring your attention to the back and sides of your neck.",
+      "source": "neck--opening-a",
+      "source_sha256": "c458791f9be40864c03034541d950f1ecc48d646ebae79cf8bc5fe35a2e56ec7",
+      "source_start_frame": 0,
+      "source_end_frame": 215882,
+      "frames": 215882,
+      "sha256": "c458791f9be40864c03034541d950f1ecc48d646ebae79cf8bc5fe35a2e56ec7"
+    },
+    {
+      "id": "paced-neck-detail",
+      "text": "Notice any contact with a collar, or the feeling of air on exposed skin.",
+      "source": "neck--shared",
+      "source_sha256": "d836d49206e56f043e2d6e1b7855986d3e4d7cc5a3dc17bd6511b08d92fa072c",
+      "source_start_frame": 0,
+      "source_end_frame": 323804,
+      "frames": 323804,
+      "sha256": "597075d0a6c2eb5cc8246b434695852721f752521913c44f8263f1011cfa9f93"
+    },
+    {
+      "id": "paced-neck-small",
+      "text": "Try attending to one small area.",
+      "source": "neck--shared",
+      "source_sha256": "d836d49206e56f043e2d6e1b7855986d3e4d7cc5a3dc17bd6511b08d92fa072c",
+      "source_start_frame": 323804,
+      "source_end_frame": 475920,
+      "frames": 152116,
+      "sha256": "9c5d0b7c7191180fa7a965601e1f4082851e27749207219b5db3e7e4452ae19f"
+    },
+    {
+      "id": "paced-neck-wide",
+      "text": "Then include more of your neck. Notice how the experience changes as your attention covers a larger space.",
+      "source": "neck--shared",
+      "source_sha256": "d836d49206e56f043e2d6e1b7855986d3e4d7cc5a3dc17bd6511b08d92fa072c",
+      "source_start_frame": 475920,
+      "source_end_frame": 907137,
+      "frames": 431217,
+      "sha256": "b499d44ff27986e9a7154cd1e08a038ada0d60d3f8d35f7a9884e0ad5dd5a6e9"
+    },
+    {
+      "id": "paced-jaw",
+      "text": "Notice your jaw.",
+      "source": "face-head--opening-a",
+      "source_sha256": "2b976ae059bf6317a0d76c21c26e25c0319fbdb92434ebb459a87ba3c8ae9574",
+      "source_start_frame": 0,
+      "source_end_frame": 83408,
+      "frames": 83408,
+      "sha256": "0f040a86c8092f42668066d5188c3418b61a9970d01679ac1652a8b45b5d2bee"
+    },
+    {
+      "id": "paced-lips",
+      "text": "Feel how your lips rest.",
+      "source": "face-head--shared",
+      "source_sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "source_start_frame": 0,
+      "source_end_frame": 121880,
+      "frames": 121880,
+      "sha256": "92e22e7a6953cd7801cb32c0b9b453b3ac979903b4a01e56985c4debfa24a706"
+    },
+    {
+      "id": "paced-cheeks",
+      "text": "Your cheeks.",
+      "source": "face-head--opening-a",
+      "source_sha256": "2b976ae059bf6317a0d76c21c26e25c0319fbdb92434ebb459a87ba3c8ae9574",
+      "source_start_frame": 83408,
+      "source_end_frame": 150140,
+      "frames": 66732,
+      "sha256": "2dd9654886ae7e5b72455720b8736525f687e75319bbc747666d0493b53c96dc"
+    },
+    {
+      "id": "paced-eyes",
+      "text": "And the area around your eyes.",
+      "source": "face-head--opening-a",
+      "source_sha256": "2b976ae059bf6317a0d76c21c26e25c0319fbdb92434ebb459a87ba3c8ae9574",
+      "source_start_frame": 150140,
+      "source_end_frame": 300312,
+      "frames": 150172,
+      "sha256": "8bbbe25bb703c010907fa9c540e20c1f6ad22c1e9b89ca61fd0dda6c6bd9c87e"
+    },
+    {
+      "id": "paced-forehead",
+      "text": "Notice your forehead.",
+      "source": "face-head--shared",
+      "source_sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "source_start_frame": 121880,
+      "source_end_frame": 209294,
+      "frames": 87414,
+      "sha256": "df887f8091a4e42c12c119372de4298917567175bd8efec120a0e333f6c6a500"
+    },
+    {
+      "id": "paced-scalp",
+      "text": "And your scalp.",
+      "source": "face-head--shared",
+      "source_sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "source_start_frame": 209294,
+      "source_end_frame": 268128,
+      "frames": 58834,
+      "sha256": "63afbd2ff41e935fe648e3c7df7d5d449efa755b852cea404e7bdb0d58b9b721"
+    },
+    {
+      "id": "paced-face-direct",
+      "text": "See if you can feel these places directly, without needing to picture what they look like.",
+      "source": "face-head--shared",
+      "source_sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "source_start_frame": 268128,
+      "source_end_frame": 574623,
+      "frames": 306495,
+      "sha256": "e5db1e8d36bc7b41b0cfaa890238afe2c599a2f7134684acea74c89adab542b5"
+    },
+    {
+      "id": "whole-body--opening-a",
+      "text": "Now include your body as a whole, from your feet to the top of your head.",
+      "source": "whole-body--opening-a",
+      "source_sha256": "bebfb5f287631dd9dcd89114df76741fbc8d369ec88aea1e31aa192c72630e02",
+      "source_start_frame": 0,
+      "source_end_frame": 297904,
+      "frames": 297904,
+      "sha256": "bebfb5f287631dd9dcd89114df76741fbc8d369ec88aea1e31aa192c72630e02"
+    },
+    {
+      "id": "whole-body--shared",
+      "text": "Some places may feel clear, while others are less noticeable. You don't need to make them equally clear. Notice whether your attention keeps settling around your head. Can you also include your hands, your seat, or your feet?",
+      "source": "whole-body--shared",
+      "source_sha256": "1895d0d6bd2babc3b438265b1fb4abd015cefa01ae6c2c023d815015a1416d2b",
+      "source_start_frame": 0,
+      "source_end_frame": 855981,
+      "frames": 855981,
+      "sha256": "1895d0d6bd2babc3b438265b1fb4abd015cefa01ae6c2c023d815015a1416d2b"
+    },
+    {
+      "id": "finish-expanded--opening-a",
+      "text": "Thank you for taking this time.",
+      "source": "finish-expanded--opening-a",
+      "source_sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "source_start_frame": 0,
+      "source_end_frame": 127890,
+      "frames": 127890,
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814"
+    },
+    {
+      "id": "closing--acknowledge",
+      "text": "You've spent these minutes practising attention to your body.",
+      "source": "closing--acknowledge",
+      "source_sha256": "8e8e277658f5373633cfe73433a018cbdf8d6c6d1bc4d039278de8574e053376",
+      "source_start_frame": 0,
+      "source_end_frame": 210799,
+      "frames": 210799,
+      "sha256": "8e8e277658f5373633cfe73433a018cbdf8d6c6d1bc4d039278de8574e053376"
+    },
+    {
+      "id": "finish-expanded--over",
+      "text": "This meditation is now over.",
+      "source": "finish-expanded--over",
+      "source_sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "source_start_frame": 0,
+      "source_end_frame": 154350,
+      "frames": 154350,
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c"
+    },
+    {
+      "id": "finish-expanded--notice",
+      "text": "Notice how you feel right now.",
+      "source": "finish-expanded--notice",
+      "source_sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "source_start_frame": 0,
+      "source_end_frame": 125813,
+      "frames": 125813,
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef"
+    },
+    {
+      "id": "finish-expanded--day",
+      "text": "When you're ready, move on with your day.",
+      "source": "finish-expanded--day",
+      "source_sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "source_start_frame": 0,
+      "source_end_frame": 163924,
+      "frames": 163924,
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b"
+    }
+  ],
+  "body_scan_phrases": [
+    {
+      "id": "settle-feet--opening-a",
+      "frames": 247537,
+      "sha256": "e9fc2ee23797d827d59cce08e67b61ff5b2998914922c81f872fc2431339a831",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\settle-feet--opening-a.wav"
+    },
+    {
+      "id": "settle-feet--shared",
+      "frames": 952560,
+      "sha256": "eca8e1322c1d0e1e86f5ac8832f1632219f4b87303f0a242c788fa3a61fe3071",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\settle-feet--shared.wav"
+    },
+    {
+      "id": "ankles-lower-legs--opening-a",
+      "frames": 277917,
+      "sha256": "d1a0ead1e2f7820b3c3e41d7119e7be4be68fae383e6aeaae812ebf9c32b1082",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\ankles-lower-legs--opening-a.wav"
+    },
+    {
+      "id": "ankles-lower-legs--shared",
+      "frames": 777483,
+      "sha256": "b6a55112a69b0c93e8a370ab8ad1e42fb8b8099f1858759b0daa256a32996402",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\ankles-lower-legs--shared.wav"
+    },
+    {
+      "id": "knees-thighs--opening-a",
+      "frames": 276948,
+      "sha256": "9668fa15df327f266e46df459dde0bdbf0f047a58a51d03eb0aa8fdeed73dfa8",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\knees-thighs--opening-a.wav"
+    },
+    {
+      "id": "knees-thighs--shared",
+      "frames": 706923,
+      "sha256": "71abe106407b34a988626f29e256bb805c20de891513e749728fdae01f18d4a4",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\knees-thighs--shared.wav"
+    },
+    {
+      "id": "hips-lower-back--opening-a",
+      "frames": 168462,
+      "sha256": "e8a0def1e7a3d20d1f42e553c6cd052c1abb9472ccfdddc2f1a29661337fc685",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\hips-lower-back--opening-a.wav"
+    },
+    {
+      "id": "hips-lower-back--shared",
+      "frames": 668115,
+      "sha256": "78fea2ab974c1ab9c219900d33e2022676e1e27a01d4f4ff2cbc9331396b01f6",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\hips-lower-back--shared.wav"
+    },
+    {
+      "id": "belly--opening-a",
+      "frames": 135813,
+      "sha256": "d8fefb852fc1fb65fa355071916930ea388a38404d25b74d609b6911271672fc",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\belly--opening-a.wav"
+    },
+    {
+      "id": "belly--shared",
+      "frames": 704718,
+      "sha256": "b6554070c2510ac76987e677d3c4c5aaffc45a2658cf1e12a56dcd004827df14",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\belly--shared.wav"
+    },
+    {
+      "id": "chest-upper-back--opening-a",
+      "frames": 198450,
+      "sha256": "b98f72d389da302651305cadb7c776d54f69d1a8ec94ed442f57f0fc12d17263",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\chest-upper-back--opening-a.wav"
+    },
+    {
+      "id": "chest-upper-back--shared",
+      "frames": 748818,
+      "sha256": "4c6771c6acd6c600a0087dfc52ecd4f71bde8606d8dbc8753a8fb54fb4ae20e9",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\chest-upper-back--shared.wav"
+    },
+    {
+      "id": "hands-arms--opening-a",
+      "frames": 216567,
+      "sha256": "3567d6e77f5aef0e23c1a29f2bd9d1127ec68c709bbed494a44a4f0a1ea6f78a",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\hands-arms--opening-a.wav"
+    },
+    {
+      "id": "hands-arms--shared",
+      "frames": 881284,
+      "sha256": "8e9c1b487e43d34557f6616a34a8fc8e41bf3a10401e470724f581be69b52ef7",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\hands-arms--shared.wav"
+    },
+    {
+      "id": "upper-arms-shoulders--opening-a",
+      "frames": 156996,
+      "sha256": "8138f36ac110cdd6a474e2d185901917e1e5b4c56e53db16ab6957b410a7fb0c",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\upper-arms-shoulders--opening-a.wav"
+    },
+    {
+      "id": "upper-arms-shoulders--shared",
+      "frames": 747054,
+      "sha256": "a85712a57b08e52c860f3e8b44a564b2b61bbd28a6e3270595be1d6ca2273e82",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\upper-arms-shoulders--shared.wav"
+    },
+    {
+      "id": "neck--opening-a",
+      "frames": 215882,
+      "sha256": "c458791f9be40864c03034541d950f1ecc48d646ebae79cf8bc5fe35a2e56ec7",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\neck--opening-a.wav"
+    },
+    {
+      "id": "neck--shared",
+      "frames": 907137,
+      "sha256": "d836d49206e56f043e2d6e1b7855986d3e4d7cc5a3dc17bd6511b08d92fa072c",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\neck--shared.wav"
+    },
+    {
+      "id": "face-head--opening-a",
+      "frames": 300312,
+      "sha256": "2b976ae059bf6317a0d76c21c26e25c0319fbdb92434ebb459a87ba3c8ae9574",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\face-head--opening-a.wav"
+    },
+    {
+      "id": "face-head--shared",
+      "frames": 574623,
+      "sha256": "31c7c5665eabe62b425ca36823c8c8f2427a58de4131cb8ce2c68dc3451c8910",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\face-head--shared.wav"
+    },
+    {
+      "id": "whole-body--opening-a",
+      "frames": 297904,
+      "sha256": "bebfb5f287631dd9dcd89114df76741fbc8d369ec88aea1e31aa192c72630e02",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\whole-body--opening-a.wav"
+    },
+    {
+      "id": "whole-body--shared",
+      "frames": 855981,
+      "sha256": "1895d0d6bd2babc3b438265b1fb4abd015cefa01ae6c2c023d815015a1416d2b",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\whole-body--shared.wav"
+    },
+    {
+      "id": "finish-expanded--opening-a",
+      "frames": 127890,
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\finish-expanded--opening-a.wav"
+    },
+    {
+      "id": "closing--acknowledge",
+      "frames": 210799,
+      "sha256": "8e8e277658f5373633cfe73433a018cbdf8d6c6d1bc4d039278de8574e053376",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\closing--acknowledge.wav"
+    },
+    {
+      "id": "finish-expanded--over",
+      "frames": 154350,
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\finish-expanded--over.wav"
+    },
+    {
+      "id": "finish-expanded--notice",
+      "frames": 125813,
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\finish-expanded--notice.wav"
+    },
+    {
+      "id": "finish-expanded--day",
+      "frames": 163924,
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "source": "artifacts\\meditation\\body-scan-a-2026-12-03\\phrases\\finish-expanded--day.wav"
+    }
+  ],
+  "spacing": {
+    "version": "guided-pauses-v3",
+    "mode": "whole-second practice silence between complete sections",
+    "minimum_pause_seconds": 0,
+    "maximum_pause_seconds": 300,
+    "breath_gaps": 8,
+    "body_scan_gaps": 28,
+    "body_scan_default_minutes": 14,
+    "body_scan_default_seconds": 851.579592,
+    "body_scan_compact_seconds": 599.579592,
+    "duration_shortcuts": "Nearest integer pause to 10/15/20/30 minutes; actual total shown",
+    "legacy_plans": [
+      "breath-v3",
+      "guided-space-v1",
+      "guided-pauses-v2"
+    ],
+    "closing": "protected 2/3/6/5 second joins and 4-second tail"
+  }
 }

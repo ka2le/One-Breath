@@ -111,8 +111,7 @@ class ReviewChecks(private val runner: Instrumentation) {
             val running = store.timer.value
             check("load cannot replace running session") {!store.loadPreset(identity) && store.timer.value == running}
             store.session(running.pause(SystemClock.elapsedRealtime()))
-            val paused = store.timer.value
-            check("load cannot replace paused session") {!store.loadPreset(identity) && store.timer.value == paused}
+            check("load replaces paused session without starting") {store.loadPreset(identity) && store.timer.value.status == TimerStatus.IDLE}
             store.session(TimerSession())
             check("load restores complete setup without starting") {store.loadPreset(identity) && store.currentConfiguration() == before && store.timer.value.status == TimerStatus.IDLE}
             check("load restarts cue rotation at first occurrence") {store.nextChime(ChimeEvent.INTERVAL) == ChimeCue(ChimeSound.WOOD)}

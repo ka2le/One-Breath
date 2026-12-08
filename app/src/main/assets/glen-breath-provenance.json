@@ -1,0 +1,131 @@
+{
+  "recording_id": "breath-glen-a",
+  "source": "artifacts\\meditation\\glen-approved-a-2026-12-06\\breath-a",
+  "phrases": [
+    {
+      "id": "arrive-choose--opening-a",
+      "frames": 454656,
+      "sha256": "0e469e727fc2b427de231b638c9dcaff4e3a8cba0fb1b4788d6cf762feb08ae2"
+    },
+    {
+      "id": "arrive-choose--shared-choice",
+      "frames": 444416,
+      "sha256": "92b8e220614372c896765320878197aab1bfa3ec62ef32792ba8ba5c1842c7bb"
+    },
+    {
+      "id": "whole-cycle--opening-a",
+      "frames": 137216,
+      "sha256": "b3f7db58047e4b34749451925be9616643f7c18301e75af016cf76a2bf6e8275"
+    },
+    {
+      "id": "whole-cycle--shared",
+      "frames": 391168,
+      "sha256": "76b87e7635255e36098896888faf45b85ea13c55699f4db4ebd3b5da751f0204"
+    },
+    {
+      "id": "thoughts-return--opening-a",
+      "frames": 319488,
+      "sha256": "cdbb34162833b64cc361f80aa22b414ffbf763c710602821207ae4636e1a47f6"
+    },
+    {
+      "id": "thoughts-return--shared",
+      "frames": 468992,
+      "sha256": "c891c0e904727c6915ac12534814ff7ad94d48585042e8ca6927000c515eb8cb"
+    },
+    {
+      "id": "details-place--opening-a",
+      "frames": 245760,
+      "sha256": "a21615558bc02e304c1667d5444b1d5b9206b86e5c2fd1f3c7f42921aaa16e0b"
+    },
+    {
+      "id": "details-place--shared-details",
+      "frames": 249856,
+      "sha256": "549dc12701f1bbce3cd41748854ea565e0d0eedf502fedc19f0affd3df460bb3"
+    },
+    {
+      "id": "details-place--shared-choice",
+      "frames": 552960,
+      "sha256": "b3523b736d2c50d41d4c4512a12d57654ef53893fea398a9d1f70b6cdb24f807"
+    },
+    {
+      "id": "background-return--opening-a",
+      "frames": 276480,
+      "sha256": "3d26749d6d1c70179d9f11385dfd7dc426bd64646313e1c000f77c044b88260c"
+    },
+    {
+      "id": "background-return--shared-1",
+      "frames": 352256,
+      "sha256": "21c26163f40bc8ff3b0bf3c752b4c8a5b37199d128cdea1421fbf4f4c1e1eda2"
+    },
+    {
+      "id": "breath-differences--opening-a",
+      "frames": 217088,
+      "sha256": "4462b55247158566cd2b32019625dce4c97acb9b87663c05922aaa3dd8b98c6e"
+    },
+    {
+      "id": "breath-differences--shared-1",
+      "frames": 524288,
+      "sha256": "89b2aa1148053e328a79f80f32faf280c6a55e2b623d376d1d783ae082a9d605"
+    },
+    {
+      "id": "effort--opening-a",
+      "frames": 112640,
+      "sha256": "3ad5e7990b69657938425fcee978fed9c6b0649cb8c8261730a6c15caee0a6f6"
+    },
+    {
+      "id": "effort--shared",
+      "frames": 368640,
+      "sha256": "44910bb7411f431550e71fb148686afe0097893b0f901472e1e5978e67dd5511"
+    },
+    {
+      "id": "fresh-start--opening-a",
+      "frames": 339968,
+      "sha256": "f9c1d79d520548ea6d194eff295734d6587942330302a97e8f128246f2d83ff9"
+    },
+    {
+      "id": "fresh-sensation--shared",
+      "frames": 278528,
+      "sha256": "114c989467d7bb09bf638a344d6d624658af0fd2d0832e12f1af8c02a2b31798"
+    },
+    {
+      "id": "finish-expanded--opening-a",
+      "frames": 126976,
+      "sha256": "d18360d31cdbcbe083ade1edabdc8e39bb8768ff8c5cc0f7edf2568ac7b42f13"
+    },
+    {
+      "id": "finish-expanded--acknowledge",
+      "frames": 157696,
+      "sha256": "b6a08250fe62d9d56338eedb396221c8eae22ae07eb526762b71c677737bdb9a"
+    },
+    {
+      "id": "finish-expanded--over",
+      "frames": 143360,
+      "sha256": "1cb1c03b39cf7ffbc64e9e6b451ebf284dee3be4c678cbaef6ce5b972a609a7f"
+    },
+    {
+      "id": "finish-expanded--notice",
+      "frames": 129024,
+      "sha256": "e107e54b4dc9029396af3ceac6eaab6d503e77e087885fa1157315a57e184092"
+    },
+    {
+      "id": "finish-expanded--day",
+      "frames": 139264,
+      "sha256": "98d1f52dd877d828871cd1c6a447582985ae7d6738e2d4849f4dc9c1b31bb5d0"
+    }
+  ],
+  "fixed_mp3_sha256": "c5b6adeea5503e56cb57789f8e2fefcd326039803b35141f41821889fc84a252",
+  "closing_tail_frames": 362080,
+  "processing": "Copied unchanged: existing single de-ess pass, native pace and level. No runtime tail processing.",
+  "transcript_flags": [
+    {
+      "clip_id": "thoughts-return--shared",
+      "session_start_seconds": 178.44462585034015
+    },
+    {
+      "clip_id": "effort--shared",
+      "session_start_seconds": 478.75419501133786
+    }
+  ],
+  "independent_listening_performed": false,
+  "integration_authorization": "User requested Glen Breath A incorporation and default voice on 6 December 2026."
+}

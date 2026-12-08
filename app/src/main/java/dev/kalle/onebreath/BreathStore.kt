@@ -19,6 +19,9 @@ class BreathApplication : Application() {
 val Context.breathStore: BreathStore get() = (applicationContext as BreathApplication).store
 
 class BreathStore(private val context: Context) {
+    // Transient coordination between real usage transitions and local background playback IPC.
+    var budsVisible = false
+    var listeningVisitCounted = false
     val preferences: SharedPreferences = context.getSharedPreferences("one_breath", Context.MODE_PRIVATE)
     private val _reminders = MutableStateFlow(runCatching {
         val array = JSONArray(preferences.getString("reminders", "[]"))
@@ -123,6 +126,13 @@ class BreathStore(private val context: Context) {
     val guidedAudioId = _guidedAudioId.asStateFlow()
     private val _mixItUp = MutableStateFlow(preferences.getBoolean("guided_mix", false) && _guidedAudioId.value == GuidedMeditations.first.id)
     val mixItUp = _mixItUp.asStateFlow()
+    private val _guidedPauseSeconds = MutableStateFlow(if(preferences.contains("guided_pause_seconds"))
+        preferences.getInt("guided_pause_seconds",0).let { seconds ->
+            if(preferences.getBoolean("body_scan_pacing_v2",false)) GuidedPauses.normalize(_guidedAudioId.value,seconds)
+            else GuidedPauses.migrateSeconds(_guidedAudioId.value,seconds)
+        }
+        else GuidedPauses.legacySeconds(_guidedAudioId.value,preferences.getLong("guided_extra_ms",0)))
+    val guidedPauseSeconds = _guidedPauseSeconds.asStateFlow()
     private val _duration = MutableStateFlow(preferences.getInt("minutes", initialTimerConfiguration().minutes))
     val duration = _duration.asStateFlow()
     private val _intervalSeconds = MutableStateFlow(snapChime(when {
@@ -140,14 +150,52 @@ class BreathStore(private val context: Context) {
         val saved = decodePresets(preferences.getString("meditation_presets", null))
         val seeded = if(preferences.getBoolean("guided_presets_seeded", false)) saved else
             saved.savePreset("default-timer", "Default", currentConfiguration())
-                .savePreset("guided-meditation", "Breath", guidedConfiguration())
+                .savePreset("guided-meditation", "Breath", guidedConfiguration(GuidedMeditations.defaultBreath))
         val upgraded = if(preferences.getBoolean("guided_catalog_v3", false)) seeded else
             seeded.map { if(it.id == "guided-meditation" && it.name == "Guided Meditation") it.copy(name = "Breath") else it }
-                .savePreset("body-scan", "Body Scan", guidedConfiguration(GuidedMeditations.bodyScan))
-        if(upgraded != saved || !preferences.getBoolean("guided_catalog_v3", false)) preferences.edit {
+                .savePreset("body-scan", "Body Scan", guidedConfiguration(GuidedMeditations.defaultBodyScan))
+        if(upgraded != saved || !preferences.getBoolean("guided_catalog_v3", false) || !preferences.getBoolean("body_scan_pacing_v2",false)) preferences.edit {
             putString("meditation_presets", encodePresets(upgraded)); putBoolean("guided_presets_seeded", true); putBoolean("guided_catalog_v3", true)
+            putInt("guided_pause_seconds",_guidedPauseSeconds.value); putBoolean("body_scan_pacing_v2",true)
         }
-        upgraded
+        val bases = if(preferences.getBoolean("preset_working_v7", false)) upgraded else upgraded.withBasePresets()
+        val selected = preferences.getString("editing_preset", null)?.takeIf { id -> bases.any { it.id == id } }
+            ?: if(!preferences.getBoolean("preset_working_v7", false)) GuidedMeditations.basePresetId(_guidedAudioId.value) else null
+        val working = if(preferences.getBoolean("preset_working_v7", false)) bases else
+            bases.map { if(it.id == selected) it.edited(currentConfiguration()) else it }
+        val firstGlenUpgrade = !preferences.getBoolean("glen_breath_default_v1", false)
+        val keepHenrySession = selected == "guided-meditation" &&
+            preferences.getInt("boot", -1) == boot &&
+            preferences.getString("status", null) in setOf("RUNNING", "PAUSED") &&
+            preferences.getString("session_audio", null) == GuidedMeditations.first.id
+        val breathValues = if(firstGlenUpgrade) working.withGlenDefault(keepHenrySession) else working
+        val firstBodyGlenUpgrade = !preferences.getBoolean("glen_body_default_v1", false)
+        val keepHenryBodySession = selected == "body-scan" && preferences.getInt("boot", -1) == boot &&
+            preferences.getString("status", null) in setOf("RUNNING", "PAUSED") &&
+            preferences.getString("session_audio", null) == GuidedMeditations.bodyScan.id
+        val values = if(firstBodyGlenUpgrade) breathValues.withGlenBodyDefault(keepHenryBodySession) else breathValues
+        val selectedUpgrade = (firstGlenUpgrade && selected == "guided-meditation") ||
+            (firstBodyGlenUpgrade && selected == "body-scan")
+        // The working editor may move to Glen; an existing session keeps its immutable Henry plan.
+        if(selectedUpgrade) {
+            val current = values.first { it.id == selected }.current
+            _guidedAudioId.value = current.guidedAudioId
+            _guidedPauseSeconds.value = current.guidedPauseSeconds ?: 0
+            _mixItUp.value = current.mixItUp
+            _duration.value = current.minutes
+            _intervalSeconds.value = current.intervalSeconds
+            _chimes.value = current.cues
+        }
+        preferences.edit {
+            if(selectedUpgrade) {
+                putString("guided_audio",_guidedAudioId.value); putInt("guided_pause_seconds",_guidedPauseSeconds.value)
+                putBoolean("guided_mix",_mixItUp.value); putInt("minutes",_duration.value); putInt("interval_seconds",_intervalSeconds.value)
+            }
+            putBoolean("glen_breath_default_v1", true); putBoolean("glen_body_default_v1", true)
+            putString("meditation_presets", encodePresets(values)); putString("editing_preset", selected)
+            putBoolean("preset_working_v7", true)
+        }
+        values
     })
     val presets = _presets.asStateFlow()
     private val _presetDeletion = MutableStateFlow<PresetDeletion?>(null)
@@ -164,12 +212,43 @@ class BreathStore(private val context: Context) {
     }
     private val _editingPreset = MutableStateFlow(preferences.getString("editing_preset", null)?.takeIf { id -> _presets.value.any { it.id == id } })
     val editingPreset = _editingPreset.asStateFlow()
-    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value, _mixItUp.value).normalized()
-    fun mixItUp(value: Boolean): Boolean {
-        if(_guidedAudioId.value != GuidedMeditations.first.id || _timer.value.status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) return false
-        _mixItUp.value = value
-        preferences.edit { putBoolean("guided_mix", value) }
+    var presetRevision = preferences.getLong("preset_revision", 0)
+        private set
+    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value, _mixItUp.value, _guidedPauseSeconds.value).normalized()
+    fun guidedPauseSeconds(value: Int): Boolean {
+        val id = _guidedAudioId.value ?: return false
+        if(!_timer.value.configurationEditable) return false
+        val extra = GuidedPauses.normalize(id,value)
+        if(extra==_guidedPauseSeconds.value && _timer.value.status!=TimerStatus.PAUSED) return true
+        _guidedPauseSeconds.value = extra
+        val ready = readySession()
+        preferences.edit { putInt("guided_pause_seconds",extra); remove("guided_extra_ms"); rememberPresetEdits(this); writeSession(ready,this) }
+        _timer.value = ready
         return true
+    }
+    fun mixItUp(value: Boolean): Boolean {
+        if(_guidedAudioId.value != GuidedMeditations.first.id || !_timer.value.configurationEditable) return false
+        if(value==_mixItUp.value) return true
+        _mixItUp.value = value
+        val ready=readySession()
+        preferences.edit { putBoolean("guided_mix", value); rememberPresetEdits(this); writeSession(ready,this) }
+        _timer.value=ready
+        return true
+    }
+    fun guidedVoice(voice: GuidedVoice): Boolean {
+        val current = currentConfiguration()
+        if(voice !in GuidedVoice.options(current.guidedAudioId)) return false
+        val next = current.withVoice(voice)
+        val oldVoiceSession = _timer.value.status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED) &&
+            _timer.value.guidedAudioId != next.guidedAudioId
+        if(next == current && !oldVoiceSession) return true
+        return applyConfiguration(next, _editingPreset.value)
+    }
+    fun meditationType(type: MeditationType): Boolean {
+        if(!_timer.value.configurationEditable) return false
+        val current = currentConfiguration()
+        val next = current.withType(type)
+        return if(next == current) true else applyConfiguration(next, _editingPreset.value)
     }
     fun readySession() = currentConfiguration().let { TimerSession(durationMs = it.durationMs, guidedAudioId = it.guidedAudioId) }
     fun renamePreset(id: String, name: String): Boolean {
@@ -179,51 +258,90 @@ class BreathStore(private val context: Context) {
         _presets.value = next
         return true
     }
+    /** Commit only this preset's working settings; names persist independently. */
     fun saveCurrentPreset(name: String, id: String? = null): Boolean {
-        if (name.isBlank() || (id != null && _presets.value.none { it.id == id })) return false
+        if(name.isBlank() || (id != null && _presets.value.none { it.id == id })) return false
         val identity = id ?: java.util.UUID.randomUUID().toString()
         val next = _presets.value.savePreset(identity, name, currentConfiguration())
         preferences.edit { putString("meditation_presets", encodePresets(next)); putString("editing_preset", identity) }
         _presets.value = next; _editingPreset.value = identity
         return true
     }
+    fun savePreset(): Boolean {
+        val id = _editingPreset.value ?: return saveCurrentPreset("NEW MEDITATION")
+        val next = _presets.value.map { if(it.id == id) it.saved() else it }
+        preferences.edit { putString("meditation_presets", encodePresets(next)) }
+        _presets.value = next
+        return true
+    }
+    fun resetPreset(): Boolean {
+        val preset = _presets.value.firstOrNull { it.id == _editingPreset.value } ?: return false
+        return applyConfiguration(preset.configuration, preset.id)
+    }
+    fun newPreset(): String {
+        val id = java.util.UUID.randomUUID().toString()
+        val next = _presets.value.savePreset(id, "NEW MEDITATION", currentConfiguration())
+        preferences.edit { putString("meditation_presets", encodePresets(next)) }
+        _presets.value = next
+        loadPreset(id)
+        return id
+    }
     fun removePreset(id: String) {
         val index = _presets.value.indexOfFirst { it.id == id }
         if(index < 0) return
-        _presetDeletion.value = PresetDeletion(_presets.value[index], index)
+        val removed = _presets.value[index]
+        _presetDeletion.value = PresetDeletion(removed, index)
         val next = _presets.value.filterNot { it.id == id }
+        val deletingSelected = _editingPreset.value == id
         preferences.edit {
             putString("meditation_presets", encodePresets(next))
-            if (_editingPreset.value == id) remove("editing_preset")
+            if(deletingSelected) remove("editing_preset")
         }
         _presets.value = next
-        if (_editingPreset.value == id) _editingPreset.value = null
+        // Deleting a snapshot leaves the working controls/session alone, even for the last preset.
+        if(deletingSelected) _editingPreset.value = null
     }
-    /** Loading is deliberately separate from Play and cannot replace a paused/running session. */
+    /** Every row is a deliberate replacement, even when the previous session is running. */
     fun loadPreset(id: String): Boolean {
-        val value = _presets.value.firstOrNull { it.id == id }?.configuration?.normalized() ?: return false
+        val value = _presets.value.firstOrNull { it.id == id }?.current?.normalized() ?: return false
         return applyConfiguration(value, id)
     }
-    /** Recovery after deleting every timer snapshot; never recreates a deleted preset. */
-    fun useTimer(): Boolean = applyConfiguration(initialTimerConfiguration().normalized(), null)
+    fun useTimer(): Boolean = meditationType(MeditationType.CHIMES)
+    /** Called inside the same preferences transaction as each ordinary setting edit. */
+    private fun rememberPresetEdits(editor: SharedPreferences.Editor) {
+        val id = _editingPreset.value ?: return
+        val next = _presets.value.map { if(it.id == id) it.edited(currentConfiguration()) else it }
+        editor.putString("meditation_presets", encodePresets(next))
+        _presets.value = next
+    }
     private fun applyConfiguration(value: MeditationConfiguration, id: String?): Boolean {
-        if (_timer.value.status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) return false
+        presetRevision++
+        // Synchronous cancellation prevents an old player/cue callback touching the new setup.
+        MeditationService.stopForPresetSwitch()
+        val old = _timer.value
+        if(old.status == TimerStatus.RUNNING) session(old.interrupted(SystemClock.elapsedRealtime()))
         val ready = TimerSession(durationMs = value.durationMs, guidedAudioId = value.guidedAudioId)
+        val next = _presets.value.map { if(it.id == id) it.edited(value) else it }
         preferences.edit {
             putInt("minutes", value.minutes); putInt("interval_seconds", value.intervalSeconds)
             putString("guided_audio", value.guidedAudioId)
             putBoolean("guided_mix", value.mixItUp)
+            value.guidedPauseSeconds?.let { putInt("guided_pause_seconds",it) } ?: remove("guided_pause_seconds")
+            remove("guided_extra_ms")
             value.cues.forEach { (event, cue) ->
                 putString("queue:${event.key}", cue.entryKeys); putString("sound:${event.key}", cue.soundKeys)
                 putString("vibration:${event.key}", cue.vibration.key)
                 remove("last_sound:${event.key}"); remove("last_index:${event.key}")
             }
-            putString("editing_preset", id)
+            putString("editing_preset", id); putString("meditation_presets", encodePresets(next))
+            putLong("preset_revision", presetRevision)
             writeSession(ready, this)
         }
+        _presets.value = next
         _duration.value = value.minutes; _intervalSeconds.value = value.intervalSeconds; _chimes.value = value.cues
         _guidedAudioId.value = value.guidedAudioId
         _mixItUp.value = value.mixItUp
+        _guidedPauseSeconds.value = value.guidedPauseSeconds ?: 0
         _editingPreset.value = id; _timer.value = ready
         return true
     }
@@ -237,12 +355,15 @@ class BreathStore(private val context: Context) {
     }
     fun chimes(value: Map<ChimeEvent, ChimeCue>) {
         val next = ChimeEvent.entries.associateWith { value[it] ?: _chimes.value.getValue(it) }
+        val previous = _chimes.value
+        _chimes.value = next
         preferences.edit {
+            rememberPresetEdits(this)
             next.forEach { (event, cue) ->
                 putString("queue:${event.key}", cue.entryKeys)
                 putString("sound:${event.key}", cue.soundKeys)
                 putString("vibration:${event.key}", cue.vibration.key)
-                if (cue.entries != _chimes.value.getValue(event).entries) {
+                if (cue.entries != previous.getValue(event).entries) {
                     remove("last_sound:${event.key}"); remove("last_index:${event.key}")
                 }
             }
@@ -530,19 +651,26 @@ class BreathStore(private val context: Context) {
     }
     fun enable(value: Boolean) { preferences.edit().putBoolean("enabled", value).apply(); _enabled.value = value }
     fun duration(value: Int) {
+        if(!_timer.value.configurationEditable || _guidedAudioId.value != null) return
+        if(_guidedAudioId.value==null && _duration.value==value.coerceIn(1,180)) return
         _guidedAudioId.value = null
         _mixItUp.value = false
-        preferences.edit { remove("guided_audio") }
+        _guidedPauseSeconds.value = 0
+        preferences.edit { remove("guided_audio"); remove("guided_extra_ms"); remove("guided_pause_seconds"); remove("guided_mix") }
         val nextInterval=resizeChime(_intervalSeconds.value,_duration.value,value)
         _duration.value = value.coerceIn(1, 180)
         preferences.edit().putInt("minutes", _duration.value).apply()
         intervalSeconds(nextInterval)
-        if(_timer.value.status==TimerStatus.IDLE || _timer.value.status==TimerStatus.FINISHED)
-            session(TimerSession(durationMs=_duration.value*60_000L))
+        preferences.edit { rememberPresetEdits(this) }
+        session(readySession())
     }
     fun intervalSeconds(value: Int) {
-        _intervalSeconds.value = snapChime(value,_duration.value)
-        preferences.edit().putInt("interval_seconds", _intervalSeconds.value).apply()
+        if(!_timer.value.configurationEditable || _guidedAudioId.value != null) return
+        val next=snapChime(value,_duration.value)
+        if(next==_intervalSeconds.value) return
+        _intervalSeconds.value = next
+        preferences.edit { putInt("interval_seconds", _intervalSeconds.value); rememberPresetEdits(this) }
+        if(_timer.value.status==TimerStatus.PAUSED) session(readySession())
     }
     fun session(value: TimerSession, persist: Boolean = true) {
         val old = _timer.value
@@ -580,13 +708,17 @@ class BreathStore(private val context: Context) {
         if (preferences.getInt("boot", -1) != boot) return readySession()
         val waiting = preferences.getBoolean("waiting_audio", false)
         val audio = GuidedMeditations.find(preferences.getString("session_audio", null))?.id
-        val oldRecording = audio != null && preferences.getLong("total", 600_000) != 600_000L
-        if(oldRecording) return TimerSession(durationMs = 600_000, guidedAudioId = audio,
+        if(audio != null && status in setOf(TimerStatus.IDLE,TimerStatus.FINISHED)) return readySession().copy(status=status)
+        val plan = preferences.getString("session_mix_plan", null)
+        val total = preferences.getLong("total",600_000)
+        val fixedDuration = GuidedMeditations.find(audio)?.durationMs ?: 600_000L
+        val oldRecording = audio != null && (total != fixedDuration || plan != null) && !GuidedPlan.validFor(plan,audio,total)
+        if(oldRecording) return TimerSession(durationMs = fixedDuration, guidedAudioId = audio,
             status = if(status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) TimerStatus.PAUSED else TimerStatus.IDLE)
         return TimerSession(preferences.getLong("total", 600_000), preferences.getLong("remaining", 600_000),
             preferences.getLong("deadline", 0), preferences.getLong("chime_ms", 0),
             preferences.getLong("last_chime", 0), if((waiting || audio != null) && status == TimerStatus.RUNNING) TimerStatus.PAUSED else status,
-            audio, guidedMixPlan = preferences.getString("session_mix_plan", null).takeIf { audio == GuidedMeditations.first.id })
+            audio, guidedMixPlan = plan.takeIf { GuidedPlan.validFor(it,audio,total) })
     }
 }
 

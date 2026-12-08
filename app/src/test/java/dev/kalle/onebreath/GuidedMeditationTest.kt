@@ -4,11 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GuidedMeditationTest {
-    @Test fun recordingDurationIsExactAndNotTheMinuteWheelValue() {
+    @Test fun recordingDurationIncludesMeasuredSpeechAndWholeSecondPracticePauses() {
         val configuration = guidedConfiguration().normalized()
-        assertEquals(600_000L, configuration.durationMs)
-        assertEquals(10, configuration.minutes)
-        assertEquals("10:00", timeLabel(configuration.durationMs))
+        assertEquals(GuidedPauses.durationMs(GuidedMeditations.first.id,53), configuration.durationMs)
+        assertEquals(11, configuration.minutes)
+        assertEquals("10:03", timeLabel(configuration.durationMs))
         assertEquals(0, configuration.intervalSeconds)
         assertTrue(configuration.cues.getValue(ChimeEvent.INTERVAL).entries.isEmpty())
         assertEquals(ChimeSound.DOUBLE, configuration.cues.getValue(ChimeEvent.START).sound)

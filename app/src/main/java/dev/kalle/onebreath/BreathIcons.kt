@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 /** BLOCK is a tuft of grass, MEDITATE a single seed and SETTINGS a stemless dandelion head, all from the launcher art. */
-enum class Mark { BLOCK, MEDITATE, HISTORY, PLAY, PAUSE, STOP, BELL, MUTE, SEARCH, CHECK, CLOSE, BACK, SETTINGS, SHIELD, ARROW, PREVIEW, INFO, REFRESH, REPEAT, ADD, DRAG, VIBRATION, LINK, PRESET, SAVE }
+enum class Mark { BLOCK, MEDITATE, HISTORY, PLAY, PAUSE, STOP, BELL, MUTE, SEARCH, CHECK, CLOSE, BACK, SETTINGS, SHIELD, ARROW, PREVIEW, INFO, REFRESH, REPEAT, ADD, DRAG, VIBRATION, LINK, PRESET, SAVE, LOAD, EDIT, DELETE, DOWN }
 
 @Composable
 fun BreathIcon(mark: Mark, description: String? = null, modifier: Modifier = Modifier, color: Color = Sage) {
@@ -24,11 +24,26 @@ fun BreathIcon(mark: Mark, description: String? = null, modifier: Modifier = Mod
         fun path(block: Path.() -> Unit) = drawPath(Path().apply(block),color,style=Stroke(1.6f*s,cap=StrokeCap.Round,join=StrokeJoin.Round))
         fun fill(block: Path.() -> Unit) = drawPath(Path().apply(block),color)
         when (mark) {
+            Mark.DOWN -> { line(6f,9f,12f,15f); line(12f,15f,18f,9f) }
+            Mark.EDIT -> {
+                path { moveTo(4*s,16*s); lineTo(15*s,5*s); lineTo(19*s,9*s); lineTo(8*s,20*s); lineTo(3*s,21*s); close() }
+                line(13f,7f,17f,11f)
+            }
+            Mark.DELETE -> {
+                line(4f,6f,20f,6f); line(9f,3f,15f,3f)
+                path { moveTo(6*s,6*s); lineTo(7*s,21*s); lineTo(17*s,21*s); lineTo(18*s,6*s) }
+                line(10f,10f,10f,17f); line(14f,10f,14f,17f)
+            }
+            Mark.LOAD -> {
+                path { moveTo(4*s,3*s); lineTo(15*s,3*s); lineTo(20*s,8*s); lineTo(20*s,21*s); lineTo(4*s,21*s); close() }
+                path { moveTo(15*s,3*s); lineTo(15*s,8*s); lineTo(20*s,8*s) }
+                line(12f,18f,12f,10f); line(8f,14f,12f,10f); line(12f,10f,16f,14f)
+            }
             Mark.PRESET -> { path { moveTo(6*s,3*s); lineTo(18*s,3*s); lineTo(18*s,21*s); lineTo(12*s,17*s); lineTo(6*s,21*s); close() } }
             Mark.SAVE -> {
-                path { moveTo(4*s,3*s); lineTo(17*s,3*s); lineTo(21*s,7*s); lineTo(21*s,21*s); lineTo(4*s,21*s); close() }
-                path { moveTo(8*s,3*s); lineTo(8*s,9*s); lineTo(16*s,9*s); lineTo(16*s,3*s) }
-                path { moveTo(8*s,21*s); lineTo(8*s,14*s); lineTo(17*s,14*s); lineTo(17*s,21*s) }
+                path { moveTo(4*s,3*s); lineTo(15*s,3*s); lineTo(20*s,8*s); lineTo(20*s,21*s); lineTo(4*s,21*s); close() }
+                path { moveTo(15*s,3*s); lineTo(15*s,8*s); lineTo(20*s,8*s) }
+                line(12f,10f,12f,18f); line(8f,14f,12f,18f); line(12f,18f,16f,14f)
             }
             Mark.LINK -> {
                 path { moveTo(10*s,8*s); lineTo(13*s,5*s); cubicTo(18*s,0*s,24*s,6*s,19*s,11*s); lineTo(16*s,14*s) }

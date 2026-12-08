@@ -4,6 +4,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TimerSessionTest {
+    @Test fun pausedEditsReplaceCheckpointWithoutStartingOrCompleting() {
+        val original=TimerSession(durationMs=600_000,remainingMs=600_000,status=TimerStatus.PAUSED,
+            guidedAudioId=GuidedMeditations.bodyScan.id,guidedMixPlan="old-plan",lastChime=3,waitingForAudio=true)
+        val edited=original.reconfigured(guidedConfiguration(GuidedMeditations.bodyScan).copy(guidedPauseSeconds=10))!!
+        assertTrue(original.configurationEditable)
+        assertEquals(TimerStatus.IDLE,edited.status)
+        assertEquals(edited.durationMs,edited.remainingMs)
+        assertTrue(edited.durationMs<600_000)
+        assertNull(edited.guidedMixPlan)
+        assertFalse(edited.waitingForAudio)
+        assertEquals(0L,edited.deadlineMs)
+        assertEquals(0L,edited.lastChime)
+        assertEquals(TimerStatus.PAUSED,original.status)
+        assertEquals("old-plan",original.guidedMixPlan)
+        assertFalse(edited.tick(Long.MAX_VALUE).finished)
+    }
+    @Test fun pausedPresetSwitchCanChangeBetweenGuidesAndTimerButRunningIsProtected() {
+        val paused=TimerSession(remainingMs=300_000,status=TimerStatus.PAUSED,guidedAudioId=GuidedMeditations.bodyScan.id)
+        val timer=paused.reconfigured(initialTimerConfiguration())!!
+        assertNull(timer.guidedAudioId)
+        assertEquals(600_000L,timer.durationMs)
+        val breath=paused.reconfigured(guidedConfiguration())!!
+        assertEquals(GuidedMeditations.first.id,breath.guidedAudioId)
+        assertEquals(TimerStatus.IDLE,breath.status)
+        val running=paused.start(1000)
+        assertFalse(running.configurationEditable)
+        assertNull(running.reconfigured(guidedConfiguration()))
+        assertEquals(300_000L,running.remainingMs)
+    }
     @Test fun subMinuteIntervalsRespectPauseAndCompletionPriority() {
         val session=TimerSession(durationMs=300_000,intervalMs=15_000).start(1000)
         assertFalse(session.tick(15_999).chime)

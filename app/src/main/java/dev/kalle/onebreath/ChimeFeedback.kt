@@ -15,7 +15,7 @@ class ChimeFeedback(private val context: Context) {
     private val audio = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
-    fun play(cue: ChimeCue, onFinished: () -> Unit = {}) {
+    fun play(cue: ChimeCue, audioUsage: Int = AudioAttributes.USAGE_ALARM, onFinished: () -> Unit = {}) {
         stop()
         val resource = when (cue.sound) {
             ChimeSound.OFF -> null
@@ -65,7 +65,9 @@ class ChimeFeedback(private val context: Context) {
             handler.postDelayed({ vibrating = false; vibrationDone = true; finish() }, vibration.durationMs)
         }
         if (resource != null) {
-            val media = runCatching { MediaPlayer.create(context, resource, audio, 0) }.getOrNull()
+            val playbackAudio = AudioAttributes.Builder().setUsage(audioUsage)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val media = runCatching { MediaPlayer.create(context, resource, playbackAudio, 0) }.getOrNull()
             player = media
             if (media == null) soundDone = true
             else {

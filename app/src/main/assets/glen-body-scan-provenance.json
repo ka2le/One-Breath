@@ -1,0 +1,252 @@
+{
+  "recording_id": "body-scan-glen-a",
+  "source": "artifacts\\meditation\\glen-approved-a-2026-12-06\\body-scan-a",
+  "phrases": [
+    {
+      "id": "body-v2-settle--opening-a",
+      "frames": 172032,
+      "sha256": "df17d07f31701b886756cdc8a12943046f092b36bedb8a235e65182e2718a867"
+    },
+    {
+      "id": "body-v2-feet--opening-a",
+      "frames": 81920,
+      "sha256": "8c62c431eabbf18b898a3117f8e7164756095ecb529c87c4916712aab5d524d0"
+    },
+    {
+      "id": "body-v2-feet--shared",
+      "frames": 925696,
+      "sha256": "1693caa1ee63b296c8ff751b58c07156db0fb4fa2e34a46a134d1cac391e69fb"
+    },
+    {
+      "id": "body-v2-ankles--opening-a",
+      "frames": 129024,
+      "sha256": "b14a58a6d301c1b1627bdd386c4c05d8aba54517d3162608f79cd9042cb11ed6"
+    },
+    {
+      "id": "body-v2-lower-legs--opening-a",
+      "frames": 112640,
+      "sha256": "6b23a57d1da76e88cb8e2f50cc2c869a9f834f447df7cb923b2f0eaa2b0f9319"
+    },
+    {
+      "id": "body-v2-lower-legs--shared",
+      "frames": 827392,
+      "sha256": "44ad50f4370913706d0621af3a06f2bc2ac439270720f13cf9d896ff38864a4e"
+    },
+    {
+      "id": "body-v2-knees--opening-a",
+      "frames": 135168,
+      "sha256": "5dc12c201c3a8121a3761b95fd0f5ce9fbf4347499d8db5adc0d1615103ab760"
+    },
+    {
+      "id": "body-v2-thighs--opening-a",
+      "frames": 112640,
+      "sha256": "1f21f0806bd2eba90b59f005d2c517eeb6459b5ff3d8546515f3262924df1383"
+    },
+    {
+      "id": "body-v2-leg-support--opening-a",
+      "frames": 172032,
+      "sha256": "b4788eb4c7c5492d52117f9035d78e0b769123cf6ae9e398f400061e604adc21"
+    },
+    {
+      "id": "body-v2-leg-support--shared",
+      "frames": 626688,
+      "sha256": "9c8ecb0aaeb04a18b6d5d2ad1de9bae015d92c24b349407fe49834a4a6e950f8"
+    },
+    {
+      "id": "body-v2-hips--opening-a",
+      "frames": 184320,
+      "sha256": "f14baa9031d74e8469fc0f56a4aa367ff769b143ffc7a39087081d50db9055bf"
+    },
+    {
+      "id": "body-v2-hips--shared",
+      "frames": 317440,
+      "sha256": "4ac042c5db0dd3a61c3d359d68dce1530242ae30b166b2d9dc02b55febfab20f"
+    },
+    {
+      "id": "body-v2-return--opening-a",
+      "frames": 180224,
+      "sha256": "f848ddfa60a0be5caa4196229b64cd2480879697481488901665eac081ae7f4f"
+    },
+    {
+      "id": "body-v2-return--shared",
+      "frames": 182272,
+      "sha256": "fe53db4d3bbceda3fcaf28bb166a835f1933f9935c9ee871a65e6407e95a845e"
+    },
+    {
+      "id": "body-v2-belly--opening-a",
+      "frames": 122880,
+      "sha256": "1afe44292eab6742dfbcc849227f91b351b9923e478d279b7ee1c7a751009466"
+    },
+    {
+      "id": "body-v2-belly--shared",
+      "frames": 712704,
+      "sha256": "f24ae7ddbbb08ddfe3b75fd4be635595da6d64ca0290a0f6ee1df07426bc13aa"
+    },
+    {
+      "id": "body-v2-chest--opening-a",
+      "frames": 139264,
+      "sha256": "6ec61c80082e43c44f910ec7ad68c2802184d654122fa66744786386aab6eb9f"
+    },
+    {
+      "id": "body-v2-chest--shared",
+      "frames": 317440,
+      "sha256": "98df161e86610810819476e2df2e381c1a046bbc87e61364014fc3ff418c4793"
+    },
+    {
+      "id": "body-v2-upper-back--opening-a",
+      "frames": 110592,
+      "sha256": "d39cce4cdd8a113710a375257e8a0120b8cf153aeafb28e62e232451435407d8"
+    },
+    {
+      "id": "body-v2-upper-back--shared",
+      "frames": 258048,
+      "sha256": "ca975e54bd5d50afa5770db0c418840a929d2d503c142bc7fa3ce654f4a13f0a"
+    },
+    {
+      "id": "body-v2-hands--opening-a",
+      "frames": 225280,
+      "sha256": "cdd0d8cf604c109c5cdeb4f57030475fe0fb0cc1a2bb585ec7b4e84be5d33dea"
+    },
+    {
+      "id": "body-v2-hands--shared",
+      "frames": 512000,
+      "sha256": "6a5f32d2cd091336263866cfafdacfa3b17fd4247c96637cc66aea3af656df20"
+    },
+    {
+      "id": "body-v2-wrists--opening-a",
+      "frames": 110592,
+      "sha256": "ca54789a9a742322aaf15e6b979ef367de18e8b4cf3963ab3c73c45f0690f32d"
+    },
+    {
+      "id": "body-v2-forearms--opening-a",
+      "frames": 137216,
+      "sha256": "016fdda5b3465cce4774622a2dfd0b9aacabd08078ab6f3e9bff58426cd4fcc0"
+    },
+    {
+      "id": "body-v2-elbows--opening-a",
+      "frames": 118784,
+      "sha256": "0dbeefd8ddc65d8be3a71ad340d5e2012078ae496b919d1330b2f9142bfb7b57"
+    },
+    {
+      "id": "body-v2-upper-arms--opening-a",
+      "frames": 149504,
+      "sha256": "f60145ae9628fabcb64c1b32bd9e3dc8600aa48e03ac5839194d02225db9cd25"
+    },
+    {
+      "id": "body-v2-upper-arms--shared",
+      "frames": 139264,
+      "sha256": "1bff0d23991f0a889ac6afe56ca3bf6d5281a03b936d1aa5c5f36a1676e5f30d"
+    },
+    {
+      "id": "body-v2-shoulders--opening-a",
+      "frames": 120832,
+      "sha256": "28daa047de2f8a595fd3f5f1a7d6becbf560b1b91f1f2c6f406c22a48a85e9af"
+    },
+    {
+      "id": "body-v2-shoulders--shared",
+      "frames": 663552,
+      "sha256": "15de9521d4fbce290fc598d78031161559f10ffed0a0abc18046647beac294c4"
+    },
+    {
+      "id": "body-v2-neck--opening-a",
+      "frames": 217088,
+      "sha256": "760188cfa09680c3e7f5bd9e7a67f86d7d55e5619cede02908186af9e221d3c0"
+    },
+    {
+      "id": "body-v2-neck--shared",
+      "frames": 317440,
+      "sha256": "a2f7d9cded5a6c4290d6ec39e16b18cd3f41b71ce0c452e1e91c53aa97153088"
+    },
+    {
+      "id": "body-v2-neck-small--opening-a",
+      "frames": 227328,
+      "sha256": "62dab8bbcb999951a703929da2db9794219325bbe1b374b2898531dea33a2d59"
+    },
+    {
+      "id": "body-v2-neck-wide--opening-a",
+      "frames": 147456,
+      "sha256": "8b3492396bd6b2771aa40c84095bdcafba6deed469c78b38a5a2559eee3ecd9a"
+    },
+    {
+      "id": "body-v2-neck-wide--shared",
+      "frames": 294912,
+      "sha256": "1c30712634862d2eea6cb441b52d57dbef3ac8642391d4d844eb303f1e0b90a2"
+    },
+    {
+      "id": "body-v2-jaw--opening-a",
+      "frames": 96256,
+      "sha256": "c5b297d27277f6a850f1c9fa497f7c09acb343b6bef08633daa15295a027f954"
+    },
+    {
+      "id": "body-v2-lips--opening-a",
+      "frames": 126976,
+      "sha256": "0c30fc035c5f9a82e758d234a81b3f48abf9884595bcdd06ea9371f9df401250"
+    },
+    {
+      "id": "body-v2-cheeks--opening-a",
+      "frames": 110592,
+      "sha256": "efe0e61489af275458558188b19e205e429c3acd95d6d0d05db493c5ec1d7a12"
+    },
+    {
+      "id": "body-v2-eyes--opening-a",
+      "frames": 137216,
+      "sha256": "a43ce56601314625885fd5c4d176d3e215edbdc2ed6c75647ab35608b0d82b9c"
+    },
+    {
+      "id": "body-v2-forehead--opening-a",
+      "frames": 133120,
+      "sha256": "5cda2256a3eccc2ac0b4f58f55cffcf23ab4e78add90608fcb1a0d906c91c96d"
+    },
+    {
+      "id": "body-v2-scalp--opening-a",
+      "frames": 126976,
+      "sha256": "2aff7b98e7a48e602e0554b804e3fdcc06bf82a9f4708c2db5cb773e799eff28"
+    },
+    {
+      "id": "body-v2-scalp--shared",
+      "frames": 315392,
+      "sha256": "3209681f4f2e47b966b6308bb9554503d41cd1a20e66922a64483a75738cb9db"
+    },
+    {
+      "id": "body-v2-whole-body--opening-a",
+      "frames": 145408,
+      "sha256": "3097e17d88deb711e2f6fed2140ef36356fd0bb242e09fb4506b67e97ac73697"
+    },
+    {
+      "id": "body-v2-whole-body--shared",
+      "frames": 649216,
+      "sha256": "44c20e03dd3752151e313134c730faa2333b3aa373bf7b7260b56dfed2a971c6"
+    },
+    {
+      "id": "finish-expanded--opening-a",
+      "frames": 126976,
+      "sha256": "d18360d31cdbcbe083ade1edabdc8e39bb8768ff8c5cc0f7edf2568ac7b42f13"
+    },
+    {
+      "id": "closing--acknowledge",
+      "frames": 198656,
+      "sha256": "462b83588b72b2190caf3273f797f4c22bcfca3223d4cb1b405a1170721be2c2"
+    },
+    {
+      "id": "finish-expanded--over",
+      "frames": 143360,
+      "sha256": "1cb1c03b39cf7ffbc64e9e6b451ebf284dee3be4c678cbaef6ce5b972a609a7f"
+    },
+    {
+      "id": "finish-expanded--notice",
+      "frames": 129024,
+      "sha256": "e107e54b4dc9029396af3ceac6eaab6d503e77e087885fa1157315a57e184092"
+    },
+    {
+      "id": "finish-expanded--day",
+      "frames": 139264,
+      "sha256": "98d1f52dd877d828871cd1c6a447582985ae7d6738e2d4849f4dc9c1b31bb5d0"
+    }
+  ],
+  "fixed_mp3_sha256": "5072166fda4895cfb136dc7c61f0e2fe046fe6e0ca31b1140412c4e106b8d71a",
+  "closing_tail_frames": 584896,
+  "processing": "Copied unchanged: existing single de-ess pass, native pace and level. No runtime tail processing.",
+  "transcript_flags": [],
+  "independent_listening_performed": false,
+  "integration_authorization": "User requested Glen Body Scan A incorporation and default voice on 6 December 2026."
+}

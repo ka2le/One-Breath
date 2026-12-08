@@ -11,7 +11,8 @@ import kotlinx.coroutines.*
 internal class GuidedPlayback(private val context: Context, private val interrupted: () -> Unit,
     private val completed: () -> Unit, private val failed: () -> Unit) {
     private val manager = context.getSystemService(AudioManager::class.java)
-    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+    // Alarm routing may also use the speaker with headphones connected.
+    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
@@ -31,14 +32,19 @@ internal class GuidedPlayback(private val context: Context, private val interrup
         preparation = scope.launch {
             try {
                 val file = if(plan != null) {
-                    require(id == GuidedMeditations.first.id)
+                    require(GuidedPlan.resolve(plan).recording == id)
                     withTimeout(30_000) { withContext(Dispatchers.IO) { GuidedWav.create(context, plan) } }
                 } else null
                 ensureActive()
                 if(token != generation) return@launch
                 if(manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { failed(); return@launch }
                 val media = if(file == null) MediaPlayer.create(context,
-                    if(id == GuidedMeditations.bodyScan.id) R.raw.body_scan else R.raw.guided_meditation, attributes, 0)
+                    when(id) {
+                        GuidedMeditations.bodyScan.id -> R.raw.body_scan
+                        GuidedMeditations.glenBreath.id -> R.raw.breath_glen_a
+                        GuidedMeditations.glenBodyScan.id -> R.raw.body_scan_glen_a
+                        else -> R.raw.guided_meditation
+                    }, attributes, 0)
                 else MediaPlayer().apply {
                     setAudioAttributes(attributes); setDataSource(file.absolutePath)
                     // Decoder preparation is asynchronous; callbacks are generation-guarded below.

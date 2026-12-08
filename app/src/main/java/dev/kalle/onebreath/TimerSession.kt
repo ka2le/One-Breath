@@ -13,6 +13,21 @@ data class TimerSession(
     val waitingForAudio: Boolean = false,
     val guidedMixPlan: String? = null
 ) {
+    val configurationEditable get() = status != TimerStatus.RUNNING
+    /** Switching preserves actual elapsed time but never manufactures a completed session. */
+    fun interrupted(now: Long, mediaPositionMs: Long? = null): TimerSession {
+        if(status != TimerStatus.RUNNING) return this
+        val remaining = if(guidedAudioId != null) mediaPositionMs?.let { durationMs - it } ?: remainingMs
+            else if(waitingForAudio) remainingMs else deadlineMs - now
+        return copy(remainingMs = remaining.coerceIn(0, durationMs), deadlineMs = 0,
+            status = TimerStatus.PAUSED, waitingForAudio = false)
+    }
+    /** A deliberate edit replaces a paused checkpoint without recording a completion or starting it. */
+    fun reconfigured(configuration: MeditationConfiguration): TimerSession? {
+        if(!configurationEditable) return null
+        val value=configuration.normalized()
+        return TimerSession(durationMs=value.durationMs,guidedAudioId=value.guidedAudioId)
+    }
     fun start(now: Long) = copy(deadlineMs = now + remainingMs, status = TimerStatus.RUNNING, waitingForAudio = false)
     fun pause(now: Long): TimerSession {
         val current = tick(now).session

@@ -91,9 +91,7 @@ fun BreathApp(meditationRequest: Int = 0) {
     var blockAllRemaining by remember { mutableLongStateOf(store.blockAllRemaining()) }
     val minutes by store.duration.collectAsStateWithLifecycle()
     val guidedAudioId by store.guidedAudioId.collectAsStateWithLifecycle()
-    val mixItUp by store.mixItUp.collectAsStateWithLifecycle()
-    val meditationPresets by store.presets.collectAsStateWithLifecycle()
-    val editingPreset by store.editingPreset.collectAsStateWithLifecycle()
+    val guidedPauseSeconds by store.guidedPauseSeconds.collectAsStateWithLifecycle()
     val interval by store.intervalSeconds.collectAsStateWithLifecycle()
     val session by store.timer.collectAsStateWithLifecycle()
     val chimes by store.chimes.collectAsStateWithLifecycle()
@@ -173,12 +171,9 @@ fun BreathApp(meditationRequest: Int = 0) {
             }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top=4.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
+                        if(tab==2) PresetMenu(store, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                         if(tab==0 && blockAllRemaining>0 && !monitoring) IconAction(Mark.INFO,"Blocking status") {sheet="blocking_status"}
                         if(tab==1) IconAction(Mark.INFO,"About history") { sheet="history_info" }
-                        if(tab==2) {
-                            IconAction(Mark.PRESET,"Meditation presets") {sheet="presets"}
-                        }
                         IconAction(Mark.SETTINGS,"Settings") { sheet="settings" }
                     }
                     tabStates.SaveableStateProvider(tab) {
@@ -195,18 +190,17 @@ fun BreathApp(meditationRequest: Int = 0) {
                     }
                     else if(tab==1) HistoryScreen(store,usageReady,onUsageAccess={sheet="usage_history"})
                     else MeditationScreen(minutes,interval,session,GuidedMeditations.find(guidedAudioId),
-                        meditationPresets.firstOrNull { it.id == editingPreset }?.name,
                         onTime={sheet="time"},onInterval=store::intervalSeconds,onChimes={sheet="chimes"},
                         onPreset=store::duration,onStart=::startTimer,
                         onPause={ MeditationService.command(context,MeditationService.PAUSE) },
                         onStop={ MeditationService.command(context,MeditationService.STOP) },failure=timerFailure,
-                        onFailureDetails={sheet="timer_status"},mixItUp=mixItUp,onMixItUp={store.mixItUp(it)})
+                        onFailureDetails={sheet="timer_status"},
+                        guidedPauseSeconds=guidedPauseSeconds,onGuidedPause={store.guidedPauseSeconds(it)})
                     }
                 }
             }
         }
         when(sheet) {
-            "presets" -> PresetPicker(store,onDismiss={sheet=null})
             "blocking_status", "timer_status" -> SettingsSheet(onDismissRequest={sheet=null}) {
                 val timerStatus=sheet=="timer_status"
                 val failure=if(timerStatus) timerFailure else blockingFailure
@@ -243,9 +237,9 @@ fun BreathApp(meditationRequest: Int = 0) {
                     },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {Text("Usage access")}
                 }
             }
-            "chimes" -> ChimePicker(chimes, chimeEvent, session.status == TimerStatus.RUNNING, onDismiss={sheet=null},
+            "chimes", "time_chimes" -> ChimePicker(chimes, chimeEvent, session.status == TimerStatus.RUNNING, onDismiss={sheet=if(sheet=="time_chimes") "time" else null},
                 onEventChange=store::chimeEvent, onChange=store::chimes)
-            "time" -> TimePicker(minutes,interval,onDismiss={sheet=null},onChange={ m,c -> store.duration(m); store.intervalSeconds(c) })
+            "time" -> MeditationTimeEditor(store, onDismiss={sheet=null}, onChimes={sheet="time_chimes"})
             "access" -> SettingsSheet(onDismissRequest={sheet=null}) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=28.dp).padding(bottom=30.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     BreathIcon(Mark.BLOCK,modifier=Modifier.size(36.dp))
@@ -274,7 +268,6 @@ fun BreathApp(meditationRequest: Int = 0) {
                         GrassSwitch(enabled && serviceReady)
                     }
                     SettingsRow(Mark.PREVIEW,"Preview Block") { sheet=null; preview=true }
-                    SettingsRow(Mark.BELL,"Chimes") { sheet="chimes" }
                     SettingsRow(Mark.BELL,"Reminders") { sheet="reminders" }
                     SettingsRow(Mark.SHIELD,"Background settings") { sheet="background" }
                     if(Build.VERSION.SDK_INT<33) SettingsRow(Mark.MUTE,"Notifications") {
@@ -305,13 +298,14 @@ fun BreathApp(meditationRequest: Int = 0) {
                     Text("Usage limits gives each new visit a pause. Set its daily allowance, unlock duration and optional Task unlock in the app settings. Presets show opens per day / minutes unlocked: 5/1 means five opens with a one-minute unlock each. Task unlock asks for five multiplication or exact-division answers in a row after Open App; a mistake resets progress. Not now or Back leaves without unlocking. Answers are not saved. Only completing the task counts an open and starts the unlock window. With Task unlock off, Open App unlocks immediately. Reopening during the window adds no count or pause; a continuous visit stays open after expiry. At the daily maximum, Open App turns red and says Maximum reached; it remains available. Counters reset at local midnight. History saves local daily totals and streaks.",color=Quiet,lineHeight=23.sp)
                     Text("Repeat opens counts returns to each app while regular blocking is on. The first open starts a fixed time window. A 5-open limit in 10 minutes lets the first five through and pauses on the sixth. Open App, or completing Task unlock, marks the day over limit and ignores further pauses until that same window ends. The open padlock and remaining time beside Open App show how long. Returns while ignored still count, as do attempts declined with Not now or Back. At expiry the counter and any pending pause clear. Editing the repeat rule, changing modes, removing the app or rebooting clears its window. One Breath stores each app’s active window and daily totals. Switching back retains the daily allowance and unlock duration.",color=Quiet,lineHeight=23.sp)
                     Text("Usage access and display over apps are needed for pauses. Android may delay detection or stop monitoring to save power. Some apps hide overlays. Notification previews, split screen and picture-in-picture aren’t blocked.",color=Quiet,lineHeight=23.sp)
-                    Text("Choose sounds and optional vibrations separately for Start, Interval and End in Chimes. Tap the bell beside the interval slider, or open Chimes in Settings. Start, Interval and End share one list. Use each section’s plus to preview and add any of the 24 sounds, including the same sound more than once. Drag a row by its grip to reorder it or move it to another section. Each row has Play/Stop and Remove. Sounds and vibrations rotate in their visible order, with a separate saved position for each section. Editing a list restarts only its rotation; previews do not advance it. An empty section is silent. In the add view, choose the sound or vibration icon. Vibrations occupy their own positions in the sequence, so the fourth interval entry can be a vibration. Existing paired sound/vibration choices stay paired when updating. Changes save immediately. Gong starts fuller, settles, then fades slowly over 32 seconds. Temple is a rounded 28-second bell; Singing bowl has gently pulsing overtones over 32 seconds; Shimmer is a brighter 30-second metallic tone. A new cue replaces the previous sound, so choose an interval longer than its fade to hear the whole tail. Removing every entry makes a section silent; interval Off skips the whole interval sequence. Changes apply to the next cue. Previews are available while the timer is not running. Resuming stays quiet. Vibration strength and Wave’s fade depend on your device; Android vibration settings and Do Not Disturb can suppress it. Bells use alarm volume; the volume buttons adjust it on the Meditate tab. Sound still depends on your alarm volume and Do Not Disturb settings. The timer keeps running with the screen off. Each seed around the timer is a sixtieth of the session and drifts off as time passes; blue seeds mark interval chimes.",color=Quiet,lineHeight=23.sp)
+                    Text("Choose sounds and optional vibrations separately for Start, Interval and End in Chimes. Tap the bell beside the interval slider, or beside the total in time settings with the Chimes type selected. Start, Interval and End share one list. Use each section’s plus to preview and add any of the 24 sounds, including the same sound more than once. Drag a row by its grip to reorder it or move it to another section. Each row has Play/Stop and Remove. Sounds and vibrations rotate in their visible order, with a separate saved position for each section. Editing a list restarts only its rotation; previews do not advance it. An empty section is silent. In the add view, choose the sound or vibration icon. Vibrations occupy their own positions in the sequence, so the fourth interval entry can be a vibration. Existing paired sound/vibration choices stay paired when updating. Changes save immediately. Gong starts fuller, settles, then fades slowly over 32 seconds. Temple is a rounded 28-second bell; Singing bowl has gently pulsing overtones over 32 seconds; Shimmer is a brighter 30-second metallic tone. A new cue replaces the previous sound, so choose an interval longer than its fade to hear the whole tail. Removing every entry makes a section silent; interval Off skips the whole interval sequence. Changes apply to the next cue. Previews are available while the timer is not running. Resuming stays quiet. Vibration strength and Wave’s fade depend on your device; Android vibration settings and Do Not Disturb can suppress it. Timer bells and Chimes previews use alarm volume. Guided narration and its start/end bells use media volume and your selected media output. On Meditate, volume buttons adjust media volume for guided practices and alarm volume for timers. Sound still depends on device volume and Do Not Disturb settings. The timer keeps running with the screen off. Each seed around the timer is a sixtieth of the session and drifts off as time passes; blue seeds mark interval chimes.",color=Quiet,lineHeight=23.sp)
                     Text("Try following a tone as it changes: its layers, pulses, and the point where it blends into surrounding sound. Notice the sense of sound being near or far, inside or outside, without needing an answer. Let attention rest in the quiet afterward. These are original synthesized listening cues; their names describe the sound, not recordings of traditional instruments or special therapeutic frequencies.",color=Quiet,lineHeight=23.sp)
                     Text("Optional meditation reminders are in Settings → Reminders. Add separate day counts and local times; 0 days checks whether you completed a meditation today. Each rule repeats daily once its count is reached, until a completed session. About reminders explains timing and notification permission.",color=Quiet,lineHeight=23.sp)
                     Text(if(Build.VERSION.SDK_INT>=33)
                         "Only enabling reminders asks for notification permission. Without it, timer and app-pause notices stay hidden. With it, use the Timer notifications and App-pause notifications shortcuts in About reminders to hide those categories in Android settings while keeping reminders. Android may still show One Breath in active apps while pauses or a timer are running. Stop them here or through Android’s active apps control."
                         else "To hide notifications, turn them off in Notifications in settings. Pauses and the timer keep running; use this app to stop them.",color=Quiet,lineHeight=23.sp)
-                    Text("Breath and Body Scan are ten-minute local recordings in the preset list. Breath's Mix it up varies its openings and middle order for each new session. Pause and Resume keep the same session. Both use a double cue before and after the recording, with no interval bells.",color=Quiet,fontSize=14.sp)
+                    Text("Tap the meditation name at the top to switch. Each meditation remembers your current edits. The upload-file icon resets it to its saved setup; the download-file icon saves the current setup. Plus copies the current setup as NEW MEDITATION. Use the pen to rename; names keep when you tap outside or press Enter. Delete appears while naming and asks first. Every preset can be deleted. Deleting keeps the current setup usable; Undo restores the latest deletion. Choose Chimes, Guided Breath or Guided Body Scan in time settings to recreate any type. Switching stops the current session and leaves the selected setup ready for Play.",color=Quiet,lineHeight=23.sp)
+                    Text("Breath starts around ten minutes; Body Scan around fourteen, with a ten-minute option. Tap the clock to set whole seconds of silence between complete steps. Lower values shorten the practice below ten minutes; zero keeps all speech, natural joins and the protected closing. The 10, 15, 20 and 30 shortcuts choose the nearest whole-second pause. The clock shows the resulting total. The voice selector beside the total in time settings offers Glen, Henry and Henry Mixed for Guided Breath, and Glen or Henry for Guided Body Scan. Glen is the default. Henry Mixed varies its openings and middle order for each new session. Pause and Resume keep the same session until you change its settings or load a preset. Editing while paused replaces that session without starting playback. Henry Mixed can change narration length slightly. Both use a double cue before and after the recording, with no interval bells.",color=Quiet,fontSize=14.sp)
                 }
             }
         }
@@ -592,23 +586,30 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
 }
 
 @Composable
-private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,recording: GuidedRecording?,presetName: String?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
+private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,recording: GuidedRecording?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
     onPreset: (Int) -> Unit,onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,
-    failure: ServiceFailure?,onFailureDetails: () -> Unit,mixItUp: Boolean,onMixItUp: (Boolean) -> Unit) {
+    failure: ServiceFailure?,onFailureDetails: () -> Unit,
+    guidedPauseSeconds: Int,onGuidedPause: (Int) -> Unit) {
     val activity=LocalActivity.current
-    DisposableEffect(activity) {
+    DisposableEffect(activity, recording?.id) {
         val previous=activity?.volumeControlStream
-        activity?.volumeControlStream=AudioManager.STREAM_ALARM
+        activity?.volumeControlStream=if(recording != null) AudioManager.STREAM_MUSIC else AudioManager.STREAM_ALARM
         onDispose { if(previous!=null) activity.volumeControlStream=previous }
     }
     val active=session.status==TimerStatus.RUNNING || session.status==TimerStatus.PAUSED
+    val editable=session.configurationEditable
     val intervalDisplay=if(active) (session.intervalMs/1000).toInt() else interval
     Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-        if(recording != null) Text(presetName ?: recording.title, color = Sage, fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 8.dp), textAlign = TextAlign.Center)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val side=minOf(maxWidth,maxHeight,360.dp)
-            TimerFace(session,recording?.durationMs ?: minutes * 60_000L,intervalDisplay,onTime,onStart,onPause,onStop,Modifier.size(side),timeEditable=recording==null)
+            TimerFace(session,recording?.let { GuidedPauses.durationMs(it.id,guidedPauseSeconds) } ?: minutes * 60_000L,intervalDisplay,onTime,onStart,onPause,onStop,Modifier.size(side),
+                timeEditLabel=if(recording==null) "Set meditation duration" else "Set guided pauses")
+        }
+        if(recording != null) {
+            TextButton(onClick=onTime,enabled=editable,modifier=Modifier.heightIn(min=48.dp).semantics {
+                contentDescription="Pause $guidedPauseSeconds seconds"
+                if(!editable) stateDescription="Pause meditation to change pauses"
+            }) { Text("Pause $guidedPauseSeconds s",color=if(editable) Sage else Quiet,fontSize=16.sp) }
         }
         if(failure != null) {
             Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -622,26 +623,17 @@ private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,re
         if(recording == null) {
         Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf(5,10,20,30).forEach { value ->
-                val on=minutes==value && !active
-                Surface(onClick={onPreset(value)},enabled=!active,shape=RoundedCornerShape(20.dp),
+                val on=minutes==value && editable
+                Surface(onClick={onPreset(value)},enabled=editable,shape=RoundedCornerShape(20.dp),
                     color=if(on) Sage.copy(alpha=.12f) else Panel,modifier=Modifier.weight(1f).semantics { contentDescription="$value minutes" }) {
                     Text("$value",modifier=Modifier.padding(vertical=13.dp),fontSize=15.sp,textAlign=TextAlign.Center,
                         color=if(on) Sage else Quiet)
                 }
             }
         }
-        ChimeChoice(minutes,intervalDisplay,enabled=!active,onChoose=onInterval,onChimes=onChimes)
+        ChimeChoice(minutes,intervalDisplay,enabled=editable,onChoose=onInterval,onChimes=onChimes)
         }
-        if(recording?.id == GuidedMeditations.first.id) {
-            Row(Modifier.heightIn(min=48.dp).toggleable(value=mixItUp,enabled=!active,
-                role=Role.Checkbox,onValueChange=onMixItUp).semantics {
-                    if(active) stateDescription="Stop meditation to change the next session"
-                }.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                Checkbox(checked=mixItUp,onCheckedChange=null,enabled=!active,
-                    colors=CheckboxDefaults.colors(checkedColor=Sage,uncheckedColor=Quiet,checkmarkColor=Ink))
-                Text("Mix it up",Modifier.padding(start=8.dp),color=if(active) Quiet else Paper,fontSize=14.sp)
-            }
-        }
+        if(recording != null) GuidedDurationShortcuts(recording.id,guidedPauseSeconds,editable,onChange=onGuidedPause)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -681,7 +673,8 @@ private fun smooth(x: Float)=x.coerceIn(0f,1f).let { it*it*(3f-2f*it) }
  */
 @Composable
 private fun TimerFace(session: TimerSession,readyDurationMs: Long,interval: Int,onTime: () -> Unit,
-    onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,modifier: Modifier,timeEditable: Boolean = true) {
+    onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,modifier: Modifier,timeEditable: Boolean = true,
+    timeEditLabel: String = "Set meditation duration") {
     val active=session.status==TimerStatus.RUNNING || session.status==TimerStatus.PAUSED
     val running=session.status==TimerStatus.RUNNING
     val duration=if(active) session.durationMs else readyDurationMs
@@ -725,7 +718,7 @@ private fun TimerFace(session: TimerSession,readyDurationMs: Long,interval: Int,
         }
         // Clicks on the face open the time sheet; the inner controls take their own clicks.
         Box(Modifier.size(maxWidth*.62f).clip(CircleShape)
-            .then(if(timeEditable) Modifier.clickable(enabled=!active,onClickLabel="Set meditation duration",onClick=onTime) else Modifier)
+            .then(if(timeEditable) Modifier.clickable(enabled=session.configurationEditable,onClickLabel=timeEditLabel,onClick=onTime) else Modifier)
             .semantics { contentDescription="Meditation duration ${timeLabel(if(active) session.remainingMs else duration)}" })
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.offset(y=4.dp*k)) {
             Text(timeLabel(if(active) session.remainingMs else duration),fontSize=(48*k).sp,fontWeight=FontWeight.ExtraLight,

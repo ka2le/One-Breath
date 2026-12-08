@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
+import android.media.AudioAttributes
 import android.os.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,11 +54,17 @@ class MeditationService : Service() {
     }
     override fun onCreate() {
         super.onCreate()
+        active = this
         channel = createServiceChannel(CHANNEL, "Meditation timer")
         if(Build.VERSION.SDK_INT >= 33) registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED)
         else registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A Play queued before a preset switch must not start the replacement setup.
+        if(intent?.action in setOf(START, RESUME) && intent?.getLongExtra("preset_revision", -1) != store.presetRevision) {
+            if(store.timer.value.status != TimerStatus.RUNNING) stopQuietly()
+            return START_NOT_STICKY
+        }
         handler.removeCallbacksAndMessages(null)
         val action = intent?.action
         // A visible-UI reconnect must not seek or replay either the narration or its starting cue.
@@ -73,10 +80,11 @@ class MeditationService : Service() {
                 val configuration = store.currentConfiguration()
                 val minutes = intent.getIntExtra("minutes", configuration.minutes).coerceIn(1, 180)
                 val interval = if(configuration.guidedAudioId != null) 0 else snapChime(intent.getIntExtra("interval_seconds", configuration.intervalSeconds), minutes)
-                val duration = if(configuration.guidedAudioId != null) configuration.durationMs else minutes * 60_000L
+                val plan = GuidedPlan.choose(configuration)
+                val duration = if(plan != null) GuidedPlan.resolve(plan).durationMs else minutes * 60_000L
                 store.session(TimerSession(durationMs = duration, intervalMs = interval * 1000L,
                     guidedAudioId = configuration.guidedAudioId,
-                    guidedMixPlan = if(configuration.mixItUp) GuidedMix.choose() else null).start(now).copy(waitingForAudio = configuration.guidedAudioId != null))
+                    guidedMixPlan = plan).start(now).copy(waitingForAudio = configuration.guidedAudioId != null))
             }
             RESUME -> if(store.timer.value.status == TimerStatus.PAUSED) {
                 store.session(store.timer.value.start(now).copy(waitingForAudio = store.timer.value.guidedAudioId != null))
@@ -121,7 +129,7 @@ class MeditationService : Service() {
                         } else failNarration()
                     }
                 }
-                if(action == START) feedback.play(ChimeCue(ChimeSound.DOUBLE)) { begin() } else begin()
+                if(action == START) feedback.play(ChimeCue(ChimeSound.DOUBLE), AudioAttributes.USAGE_MEDIA) { begin() } else begin()
             }
             if(!prepared) failNarration()
         } else {
@@ -169,18 +177,29 @@ class MeditationService : Service() {
     private fun chime(event: ChimeEvent) = feedback.play(store.nextChime(event))
     private fun finishSession() {
         narration.release(); releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE)
-        feedback.play(if(store.timer.value.guidedAudioId != null) ChimeCue(ChimeSound.DOUBLE) else store.nextChime(ChimeEvent.END)) {
+        val guided = store.timer.value.guidedAudioId != null
+        feedback.play(if(guided) ChimeCue(ChimeSound.DOUBLE) else store.nextChime(ChimeEvent.END),
+            if(guided) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM) {
             if(store.timer.value.status != TimerStatus.RUNNING) stopSelf()
         }
     }
     private fun releaseWakeLock() { wakeLock?.let { if(it.isHeld) it.release() }; wakeLock = null }
     private fun stopQuietly() { releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    private fun stopForSwitch() {
+        handler.removeCallbacksAndMessages(null)
+        store.session(store.timer.value.interrupted(SystemClock.elapsedRealtime(), narration.positionMs))
+        feedback.stop(); narration.release(); stopQuietly()
+    }
     override fun onDestroy() {
+        if(active === this) active = null
         handler.removeCallbacksAndMessages(null); releaseWakeLock(); narration.release(); feedback.stop()
         unregisterReceiver(noisy); super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
     companion object {
+        private var active: MeditationService? = null
+        /** UI and service callbacks both run on the main thread. Does not launch a service. */
+        fun stopForPresetSwitch() { active?.stopForSwitch(); _failure.value = null }
         private val _failure = MutableStateFlow<ServiceFailure?>(null)
         val failure = _failure.asStateFlow()
         const val START = "dev.kalle.onebreath.START"
@@ -191,6 +210,7 @@ class MeditationService : Service() {
         private const val NOTIFICATION = 1
         fun command(context: Context, action: String) {
             val intent = Intent(context, MeditationService::class.java).setAction(action)
+                .putExtra("preset_revision", context.breathStore.presetRevision)
             if(action == START || action == RESUME) {
                 tryForegroundServiceStart("Meditation", { _failure.value = it }) { context.startForegroundService(intent) }
             } else { _failure.value = null; context.startService(intent) }
