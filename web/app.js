@@ -1,5 +1,6 @@
 import {
   clone,
+  meditationType, voice, withType, withVoice, migratePresets,
   initial,
   timerDefault,
   guidedDefault,
@@ -31,6 +32,7 @@ try {
     state = null;
 } catch {}
 state ??= initial();
+migratePresets(state);
 if (
   state.session?.status === "running" ||
   state.session?.status === "preparing"
@@ -52,6 +54,7 @@ const paths = {
   play: "M9 5l11 7-11 7z",
   pause: "M8 5v14M16 5v14",
   stop: "M6 6h12v12H6z",
+  edit: "M4 20l4-1L20 7l-4-4L4 15zM13 6l4 4",
   reset: "M4 10a8 8 0 1 1 1 8M4 4v6h6",
   close: "M6 6l12 12M18 6L6 18",
   settings:
@@ -96,6 +99,8 @@ const escape = (s) =>
 const iconButton = (name, label, attrs = "") =>
   `<button class="icon" aria-label="${escape(label)}" data-tip="${escape(label)}" ${attrs}>${icon(name)}</button>`;
 function save() {
+  const selected = state.presets.find(p => p.id === state.editing);
+  if (selected) selected.current = clone(state.config);
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
@@ -136,10 +141,7 @@ function changed(mutator) {
   }
 }
 function title() {
-  return (
-    state.presets.find((p) => p.id === state.editing)?.name ||
-    (state.config.guided === "body-scan" ? "Body Scan" : "Breath")
-  );
+  return state.presets.find(p => p.id === state.editing)?.name || "NEW MEDITATION";
 }
 function pickCue(event) {
   return nextCue(state, event);
@@ -280,7 +282,7 @@ function stop() {
   render();
   releaseWake();
 }
-$("#presets").innerHTML = icon("presets");
+
 $("#settings").innerHTML = icon("settings");
 $("#chimes").innerHTML = icon("bell");
 $("#reset").innerHTML = icon("reset");
@@ -316,7 +318,8 @@ function render() {
     running = s?.status === "running",
     active = !!s,
     canEdit = editable();
-  $("#practice-name").textContent = c.guided ? title() : "";
+  $("#practice-name").textContent = "";
+  $("#presets").textContent = title() + " ▾";
   $("#play").innerHTML = icon(running ? "pause" : "play");
   $("#play").setAttribute(
     "aria-label",
@@ -345,7 +348,7 @@ function render() {
   $("#pause-value").hidden = !c.guided;
   $("#pause-value").disabled = !canEdit;
   $("#pause-value").textContent = `Pause ${c.pause} s`;
-  $("#mix-row").hidden = c.guided !== "guided-meditation";
+  $("#mix-row").hidden = true;
   $("#mix").checked = c.mix;
   $("#mix").disabled = !canEdit;
   $("#interval-row").hidden = !!c.guided;
@@ -445,6 +448,9 @@ function closeSheet() {
   preview = null;
   picker = null;
   reorder = null;
+  namingPreset = false;
+  confirmingDelete = null;
+  chimesReturn = null;
   sheetType = null;
   $("#sheet").close();
 }
@@ -497,6 +503,7 @@ function backOrClose() {
     $(`[data-event="${event}"] [data-add]`)?.focus();
     return;
   }
+  if (sheetType === "chimes" && chimesReturn) { chimesReturn = null; openSheet("time"); return; }
   closeSheet();
 }
 $("#sheet-close").onclick = backOrClose;
@@ -512,7 +519,7 @@ $("#sheet").addEventListener("click", (e) => {
   }
 });
 function openSheet(type) {
-  if (preparing) return;
+  if (preparing && type !== "presets") return;
   if (editable()) engine.stopSources();
   preview = null;
   picker = null;
@@ -548,7 +555,6 @@ function renderSheet() {
     const fullscreenAction = menuAction("Fullscreen", "fullscreen", fullscreen);
     fullscreenAction.dataset.fullscreen = "";
     list.append(
-      menuAction("Chimes", "bell", () => openSheet("chimes")),
       menuAction("How it works", "info", () => openSheet("info")),
       fullscreenAction,
       menuAction("Export backup", "download", backup),
@@ -557,7 +563,7 @@ function renderSheet() {
     syncFullscreenAction();
   }
   if (sheetType === "preset-info")
-    body.innerHTML = `<div class="notes"><p>Presets are optional snapshots of duration, interval and all Start, Interval and End sounds and vibrations. Your normal settings and Play work without a preset.</p><p>Tap a preset name to rename it in place. Names save as you type. Tap its row to load it into your usual controls. Edit there, then use Save changes beside that preset to replace its settings. Save current as preset makes another copy.</p><p>Breath and Body Scan use whole-second practice pauses. Tap the clock to change them, including the silence already in the ten-minute practice. Lower values shorten it; zero keeps complete speech, natural joins and the protected closing. Shortcuts choose the nearest whole-second pause and the clock shows the actual total. Breath’s Mix it up varies openings and middle order. Body Scan stays feet to head. Default keeps your timer setup.</p><p>Loading never starts meditation. It replaces a paused session with the selected setup, ready for Play. Pause before switching a running session. Editing a paused setup also returns it to ready. Deleting a preset leaves your current settings unchanged. Undo restores the most recently deleted snapshot without loading it.</p></div>`;
+    body.innerHTML = `<div class="notes"><p>Presets are optional snapshots of duration, interval and all Start, Interval and End sounds and vibrations. Your normal settings and Play work without a preset.</p><p>Use a row to select its current setup, including while playing. Its pen renames it in place and reveals confirmed deletion. Reset restores the saved version; Save replaces that version; + copies the complete working setup as NEW MEDITATION. Ordinary edits persist independently for each preset. Any preset can use Chimes, Guided Breath or Guided Body Scan in the time editor.</p><p>Breath and Body Scan use whole-second practice pauses. Tap the clock to change them, including the silence already in the ten-minute practice. Lower values shorten it; zero keeps complete speech, natural joins and the protected closing. Shortcuts choose the nearest whole-second pause and the clock shows the actual total. Glen and Henry offer their delivered recordings; Henry Mixed varies Breath openings and middle order. Body Scan stays feet to head. Default keeps your timer setup.</p><p>Loading never starts meditation. It replaces a paused session with the selected setup, ready for Play. Switching ends the current practice and keeps elapsed practice time, without recording a completion. Editing a paused setup also returns it to ready. Deleting a preset leaves your current settings unchanged. Undo restores the most recently deleted snapshot without loading it.</p></div>`;
   if (sheetType === "info")
     body.innerHTML = `<div class="notes"><p>Tap the clock for the snapping minute or practice-pause wheel. Settings apply immediately. Pause before changing a running practice. A changed paused setup returns to Play without a completion.</p><p>Presets are optional snapshots. Names edit in place; load using the row, then save changes back explicitly. Loading never starts playback. Breath can mix approved openings and middle sections once per session. Body Scan keeps feet-to-head order. Guided cues stay Double at Start and End, without intervals.</p><p>Each sound or vibration is an ordered occurrence. Entries rotate separately for Start, Interval and End. Duplicates keep their own positions; previews do not advance rotation. Drag a grip to move an entry, or tap it for movement controls. An empty section is silent. New cues replace the previous tail. Resume is quiet.</p><p>Audio is prepared after Play. Keep this page open for playback. Browsers and mobile screen locks can suspend or stop audio; this page cannot offer Android’s background-service guarantee. Interruptions pause for explicit Resume. Reopening restores the last checkpoint paused, without skipping unheard guidance. Headphone removal behavior depends on your browser. Vibration is available only in browsers with vibration support; strength and fades differ from Android.</p><p>Settings, presets and daily practice aggregates stay in this browser. Export a backup before clearing site data. There is no account, analytics, backend or automatic phone sync. Guided audio is downloaded from this static site on first use.</p></div>`;
   if (sheetType === "time") renderWheel();
@@ -574,8 +580,9 @@ function renderSheet() {
 let wheelSync = false,
   wheelTimer;
 const presetDrafts = new Map();
-let newPresetDraft = "",
-  namingPreset = false,
+let namingPreset = false,
+  confirmingDelete = null,
+  chimesReturn = null,
   presetScroll = 0;
 function renderWheel() {
   const c = state.config,
@@ -584,7 +591,8 @@ function renderWheel() {
     min = guided ? 0 : 1,
     max = guided ? 300 : 180;
   $("#sheet-body").innerHTML =
-    `${guided ? '<div class="wheel-total"></div><div class="wheel-caption">Pause</div>' : ""}<div class="wheel-wrap"><div class="wheel" tabindex="0" role="spinbutton" aria-label="${guided ? "Practice pause seconds" : "Meditation minutes"}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}">${Array.from({ length: max - min + 1 }, (_, i) => `<button tabindex="-1" data-value="${i + min}">${i + min}</button>`).join("")}</div><span class="wheel-unit">${guided ? "s" : "min"}</span>${guided ? "" : `<div class="wheel-interval"><span class="wheel-bell">${icon(c.interval ? "bell" : "mute")}</span><span id="wheel-interval-value">${intervalLabel(c.interval)}</span><input id="wheel-interval" type="range" aria-label="Interval chime"></div>`}</div><div class="quick sheet-quick"></div>`;
+    `${timeHeader(c)}<div class="time-total">${guided ? "" : iconButton("bell", "Chimes", 'id="time-chimes"')}<div class="wheel-total">${clock(duration(c))}</div>${guided ? voiceControl(c) : ""}</div>${guided ? '<div class="wheel-caption">Pause</div>' : ""}<div class="wheel-wrap"><div class="wheel" tabindex="0" role="spinbutton" aria-label="${guided ? "Practice pause seconds" : "Meditation minutes"}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}">${Array.from({ length: max - min + 1 }, (_, i) => `<button tabindex="-1" data-value="${i + min}">${i + min}</button>`).join("")}</div><span class="wheel-unit">${guided ? "s" : "min"}</span>${guided ? "" : `<div class="wheel-interval"><span class="wheel-bell">${icon(c.interval ? "bell" : "mute")}</span><span id="wheel-interval-value">${intervalLabel(c.interval)}</span><input id="wheel-interval" type="range" aria-label="Interval chime"></div>`}</div><div class="quick sheet-quick"></div>`;
+  bindTimeHeader();
   const wheel = $(".wheel");
   wheel.onscroll = () => {
     if (wheelSync) return;
@@ -663,8 +671,8 @@ function syncWheel(scroll = true) {
     wheel.scrollTop = (value - (guided ? 0 : 1)) * 48;
     requestAnimationFrame(() => (wheelSync = false));
   }
-  if (guided) $(".wheel-total").textContent = clock(duration(c));
-  else {
+  $(".wheel-total").textContent = clock(duration(c));
+  if (!guided) {
     const input = $("#wheel-interval");
     input.style.cssText =
       "writing-mode:vertical-lr;direction:rtl;width:48px;flex:1;min-height:0";
@@ -688,133 +696,84 @@ function syncWheel(scroll = true) {
     .querySelectorAll("button")
     .forEach((b) => (b.onclick = () => quickValue(+b.dataset.minutes)));
 }
-function loadPreset(id) {
-  if (!editable()) return;
-  const p = state.presets.find((p) => p.id === id);
-  if (!p) return;
-  engine.stop();
-  state.session = null;
-  preparing = false;
-  message = "";
-  state.config = clone(p.config);
-  if (!state.config.guided) state.timerConfig = clone(p.config);
-  state.editing = id;
+function replaceConfiguration(next) {
+  if (JSON.stringify(next) === JSON.stringify(state.config)) return;
+  checkpoint(); engine.stop(); releaseWake();
+  state.session = null; preparing = false; message = "";
+  state.config = clone(next);
   state.rotation = { start: -1, interval: -1, end: -1 };
-  save();
-  closeSheet();
-  render();
+  save(); render();
+}
+function loadPreset(id) {
+  const p = state.presets.find(p => p.id === id);
+  if (!p) return;
+  // Switching always ends the old practice, even if its configuration is identical.
+  checkpoint(); engine.stop(); releaseWake();
+  state.session = null; preparing = false; message = "";
+  save(); state.editing = id; state.config = clone(p.current || p.config);
+  state.rotation = { start: -1, interval: -1, end: -1 };
+  namingPreset = false; save(); closeSheet(); render();
+}
+function rename(id, value) {
+  const name = value.trim();
+  if (!name) return;
+  let p = state.presets.find(p => p.id === id);
+  if (!p) {
+    p = {id: crypto.randomUUID(), name, config: clone(state.config), current: clone(state.config)};
+    state.presets.push(p); state.editing = p.id;
+  }
+  p.name = name; save(); render();
+}
+function timeHeader(c) {
+  return `<div class="time-header"><input id="time-name" aria-label="Meditation name" maxlength="80" value="${escape(title())}"><select id="meditation-type" aria-label="Meditation type">${[["chimes","Chimes"],["breath","Guided Breath"],["body","Guided Body Scan"]].map(([id,label]) => `<option value="${id}" ${meditationType(c) === id ? "selected" : ""}>${label}</option>`).join("")}</select></div>`;
+}
+function voiceControl(c) {
+  return `<select id="guided-voice" aria-label="Guided voice">${[["glen","Glen"],["henry","Henry"],...(meditationType(c) === "breath" ? [["mixed","Henry Mixed"]] : [])].map(([id,label]) => `<option value="${id}" ${voice(c) === id ? "selected" : ""}>${label}</option>`).join("")}</select>`;
+}
+function bindTimeHeader() {
+  const name = $("#time-name");
+  name.oninput = () => rename(state.editing, name.value);
+  name.onblur = () => { name.value = title(); };
+  name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
+  $("#meditation-type").onchange = e => { changed(c => Object.assign(c, withType(c,e.target.value))); renderWheel(); $("#meditation-type").focus(); };
+  $("#guided-voice")?.addEventListener("change", e => { changed(c => Object.assign(c, withVoice(c,e.target.value))); renderWheel(); $("#guided-voice").focus(); });
+  $("#time-chimes")?.addEventListener("click", () => { chimesReturn = "time"; openSheet("chimes"); });
 }
 function renderPresets() {
-  $("#sheet-close").innerHTML = icon(namingPreset ? "back" : "close");
-  $("#sheet-close").setAttribute(
-    "aria-label",
-    namingPreset ? "Back to presets" : "Close",
-  );
-  $("#sheet-close").dataset.tip = namingPreset ? "Back to presets" : "Close";
-  const body = $("#sheet-body"),
-    old = body.querySelector(".preset-list")?.scrollTop ?? presetScroll;
-  body.innerHTML = `${deletion ? `<div class="undo"><span>Deleted ${escape(deletion.preset.name)}</span><button id="undo">Undo</button>${iconButton("close", "Dismiss undo", 'id="dismiss-undo"')}</div>` : ""}<div class="preset-list">${state.presets
-    .map((p) => {
-      const unchanged =
-        JSON.stringify(p.config) === JSON.stringify(state.config);
-      return `<div class="preset" data-id="${p.id}"><div class="preset-content"><input aria-label="Preset name ${escape(p.name)}" value="${escape(presetDrafts.get(p.id) ?? p.name)}" maxlength="80"><button class="load" aria-label="Load preset ${escape(p.name)}" ${editable() ? "" : 'disabled aria-description="Pause meditation before switching presets."'}>${p.config.guided ? clock(duration(p.config)) : `${p.config.minutes} min`}<span>${icon(p.config.interval ? "bell" : "mute")} ${intervalLabel(p.config.interval)}</span></button></div>${state.editing === p.id ? iconButton(unchanged ? "check" : "save", unchanged ? `${p.name} is saved` : `Save changes to ${p.name}`, `data-save ${unchanged ? "disabled" : ""}`) : ""}${iconButton("close", `Delete preset ${p.name}`, "data-delete")}</div>`;
-    })
-    .join(
-      "",
-    )}</div>${state.config.guided && !state.presets.some((p) => !p.config.guided) ? '<button id="use-timer" class="text-action">Use timer</button>' : ""}${namingPreset ? `<form class="name-new"><input aria-label="New preset name" placeholder="Name" maxlength="80" value="${escape(newPresetDraft)}"><button class="icon" aria-label="Save current as preset" ${newPresetDraft.trim() ? "" : "disabled"}>${icon("save")}</button></form>` : `<button id="new-preset" class="text-action">${icon("add")}<span>Save current as preset</span></button>`}`;
+  const body = $("#sheet-body"), old = body.querySelector(".preset-list")?.scrollTop ?? presetScroll;
+  body.innerHTML = `<div class="preset-actions">${iconButton("upload","Reset to saved settings",'id="preset-reset"')}${iconButton("download","Save current settings",'id="preset-save"')}${iconButton("add","New meditation",'id="new-preset"')}</div>${deletion ? `<div class="undo"><span>Deleted ${escape(deletion.preset.name)}</span><button id="undo">Undo</button></div>` : ""}<div class="preset-list">${state.presets.map(p => `<div class="preset ${state.editing === p.id ? "selected" : ""}" data-id="${p.id}">${namingPreset === p.id ? `<input aria-label="Preset name" maxlength="80" value="${escape(p.name)}">${confirmingDelete === p.id ? `<div class="delete-confirm"><span>Delete ${escape(p.name)}?</span><button data-keep>Keep</button><button data-confirm>Delete</button></div>` : iconButton("close",`Delete preset ${p.name}`,"data-delete")}` : `<button class="preset-select" aria-label="Load preset ${escape(p.name)}"><span>${escape(p.name)}</span><small>${clock(duration(p.current || p.config))}</small></button>${iconButton("edit",`Rename preset ${p.name}`,"data-rename")}`}</div>`).join("")}</div>`;
   $(".preset-list").scrollTop = old;
-  $(".preset-list").onscroll = (e) => (presetScroll = e.target.scrollTop);
-  body.querySelectorAll(".preset").forEach((row) => {
-    const id = row.dataset.id,
-      input = row.querySelector("input");
-    input.oninput = (e) => {
-      presetDrafts.set(id, e.target.value);
-      const p = state.presets.find((p) => p.id === id);
-      if (e.target.value.trim()) {
-        p.name = e.target.value.trim();
-        row
-          .querySelector("[data-delete]")
-          .setAttribute("aria-label", `Delete preset ${p.name}`);
-        row
-          .querySelector(".load")
-          .setAttribute("aria-label", `Load preset ${p.name}`);
-        save();
-        render();
-      }
-    };
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        e.target.blur();
-      }
-    };
-    row.querySelector(".load").onclick = () => loadPreset(id);
-    row.onclick = (e) => {
-      if (e.target === row || e.target === row.querySelector(".preset-content"))
-        loadPreset(id);
-    };
-    row.querySelector("[data-save]")?.addEventListener("click", () => {
-      state.presets.find((p) => p.id === id).config = clone(state.config);
-      save();
-      renderPresets();
+  $(".preset-list").onscroll = e => presetScroll = e.target.scrollTop;
+  $("#preset-reset").disabled = !state.presets.some(p => p.id === state.editing);
+  $("#preset-reset").onclick = () => { const p = state.presets.find(p => p.id === state.editing); if (p) replaceConfiguration(p.config); };
+  $("#preset-save").onclick = () => {
+    let p = state.presets.find(p => p.id === state.editing);
+    if (!p) { rename(null,"NEW MEDITATION"); p = state.presets.find(p => p.id === state.editing); }
+    p.config = clone(state.config); save(); renderPresets(); notify("Saved " + p.name);
+  };
+  $("#new-preset").onclick = () => {
+    const p = { id: crypto.randomUUID(), name: "NEW MEDITATION", config: clone(state.config), current: clone(state.config) };
+    save(); state.presets.push(p); state.editing = p.id; save(); renderPresets(); render();
+  };
+  body.querySelectorAll(".preset").forEach(row => {
+    const id = row.dataset.id;
+    row.querySelector(".preset-select")?.addEventListener("click", () => loadPreset(id));
+    row.querySelector("[data-rename]")?.addEventListener("click", () => { namingPreset = id; renderPresets(); $(`[data-id="${id}"] input`).focus(); });
+    const input = row.querySelector("input");
+    if (input) {
+      input.oninput = () => rename(id,input.value);
+      input.onkeydown = e => { if(e.key === "Enter") { e.preventDefault(); namingPreset=false; renderPresets(); } };
+    }
+    row.querySelector("[data-delete]")?.addEventListener("click", () => { confirmingDelete = id; renderPresets(); });
+    row.querySelector("[data-keep]")?.addEventListener("click", () => { confirmingDelete=null; renderPresets(); });
+    row.querySelector("[data-confirm]")?.addEventListener("click", () => {
+      const index=state.presets.findIndex(p => p.id === id);
+      deletion={preset:clone(state.presets[index]),index}; state.presets.splice(index,1);
+      if(state.editing === id) state.editing=null;
+      namingPreset=false; confirmingDelete=null; save(); renderPresets(); render();
     });
-    row.querySelector("[data-delete]").onclick = () => {
-      const index = state.presets.findIndex((p) => p.id === id);
-      deletion = { preset: state.presets[index], index };
-      state.presets.splice(index, 1);
-      if (state.editing === id) state.editing = null;
-      save();
-      renderPresets();
-      render();
-    };
   });
-  $("#undo")?.addEventListener("click", () => {
-    state.presets.splice(deletion.index, 0, deletion.preset);
-    deletion = null;
-    save();
-    renderPresets();
-  });
-  $("#dismiss-undo")?.addEventListener("click", () => {
-    deletion = null;
-    renderPresets();
-  });
-  $("#new-preset")?.addEventListener("click", () => {
-    namingPreset = true;
-    renderPresets();
-    $(".name-new input").focus();
-  });
-  const form = $(".name-new");
-  if (form) {
-    form.querySelector("input").oninput = (e) => {
-      newPresetDraft = e.target.value;
-      form.querySelector("button").disabled = !newPresetDraft.trim();
-    };
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const input = e.target.querySelector("input"),
-        name = input.value.trim();
-      if (!name) {
-        input.focus();
-        return;
-      }
-      const id = crypto.randomUUID();
-      state.presets.push({ id, name, config: clone(state.config) });
-      state.editing = id;
-      newPresetDraft = "";
-      save();
-      renderPresets();
-      $(".preset-list").scrollTop = 99999;
-      $(".name-new input").focus();
-    };
-  }
-  $("#use-timer")?.addEventListener("click", () => {
-    changed((c) =>
-      Object.assign(c, clone(state.timerConfig || timerDefault())),
-    );
-    state.editing = null;
-    save();
-    closeSheet();
-  });
+  $("#undo")?.addEventListener("click", () => { state.presets.splice(deletion.index,0,deletion.preset); deletion=null; save(); renderPresets(); });
 }
 function entryName(item) {
   return [
@@ -1235,7 +1194,7 @@ function validate(s) {
   for (const c of [
     s.config,
     ...(s.timerConfig ? [s.timerConfig] : []),
-    ...s.presets.map((p) => p.config),
+    ...s.presets.flatMap((p) => [p.config, ...(p.current ? [p.current] : [])]),
   ]) {
     if (
       !Number.isInteger(c.minutes) ||
@@ -1243,7 +1202,7 @@ function validate(s) {
       c.minutes > 180 ||
       !Number.isInteger(c.interval) ||
       !intervals(c.minutes).includes(c.interval) ||
-      !["guided-meditation", "body-scan", null].includes(c.guided)
+      !["guided-meditation", "body-scan", "breath-glen-a", "body-scan-glen-a", "body-scan-current", null].includes(c.guided)
     )
       throw Error("Invalid meditation settings.");
     if (
@@ -1294,7 +1253,7 @@ function validate(s) {
       )
         throw Error("Invalid guided checkpoint.");
       if (
-        c.guided === "body-scan" &&
+        c.guided !== "guided-meditation" &&
         JSON.stringify(choices) !== JSON.stringify(base.choices)
       )
         throw Error("Invalid body route.");

@@ -15,6 +15,7 @@ import {
   clone,
   RATE,
   recordPractice,
+  meditationType, voice, withType, withVoice, migratePresets,
 } from "../model.js";
 import { pcm, wavHeader, silence } from "../audio.js";
 test("current all-A whole-second plans and protected closing", () => {
@@ -89,7 +90,7 @@ test("all distributable audio hashes match Android runtime bytes", () => {
   const provenance = JSON.parse(
     readFileSync(new URL("../audio/provenance.json", import.meta.url)),
   );
-  assert.equal(provenance.files.length, 84);
+  assert.equal(provenance.files.length, 197);
   for (const file of provenance.files) {
     const bytes = readFileSync(new URL("../" + file.path, import.meta.url));
     assert.equal(
@@ -125,4 +126,37 @@ test("daily practice aggregates split across local midnight without a raw timeli
   assert.equal(days["2026-12-04"].seconds, 20);
   assert.equal(days["2026-12-05"].seconds, 10);
   assert.equal(Object.keys(days["2026-12-04"]).join(","), "seconds,completed");
+});
+
+test("delivered narrators retain complete ordered PCM and nearest attainable duration", () => {
+  for (const id of ["breath-glen-a", "body-scan-glen-a", "body-scan-current"]) {
+    const c = guidedDefault(id), p = plan(c);
+    assert.ok(p.spans.every(s => s.frames > 0));
+    assert.equal(p.choices.length, id === "breath-glen-a" ? 9 : 29);
+    assert.deepEqual(plan({...c, mix:true}).choices, p.choices);
+    assert.equal(p.frames - p.spans.at(-1).start - p.spans.at(-1).frames,
+      id === "breath-glen-a" ? 362080 : id === "body-scan-glen-a" ? 584896 : 4 * RATE);
+    for (const minutes of [10,14,20,30]) {
+      const gap=pauseForMinutes(id, minutes), total=duration({...c,pause:gap});
+      assert.ok(Math.abs(total - minutes*60) <= (p.choices.length-1)/2);
+    }
+  }
+});
+
+test("type/voice replacements preserve total, same-choice identity, legacy sessions and saved versions", () => {
+  const c={...guidedDefault("guided-meditation"),mix:true};
+  assert.equal(withType(c,"breath"),c);
+  assert.equal(withVoice(c,"mixed"),c);
+  const body=withType(c,"body");
+  assert.equal(meditationType(body),"body"); assert.equal(voice(body),"henry");
+  assert.ok(Math.abs(duration(body)-duration(c))<=14);
+  const timer=withType(body,"chimes");
+  assert.equal(meditationType(timer),"chimes"); assert.equal(timer.interval, intervals(timer.minutes).find(x=>x===timer.interval));
+  const state=initial(), original=clone(state.presets[0].config);
+  state.config.minutes=22; state.session={status:"paused",plan:{recording:"guided-meditation"}};
+  migratePresets(state);
+  assert.deepEqual(state.presets[0].config,original);
+  assert.equal(state.presets[0].current.minutes,22);
+  assert.equal(state.session.plan.recording,"guided-meditation");
+  state.presets=[]; migratePresets(state); assert.deepEqual(state.presets,[]);
 });

@@ -857,3 +857,20 @@ dialog header {
   flex: 1 1 auto;
   padding: 8px 10px;
 }
+
+.preset-anchor { margin-left:auto; max-width:calc(100% - 48px); text-align:right; color:var(--sage); overflow-wrap:anywhere; padding:8px; }
+.preset-actions { display:flex; gap:8px; justify-content:center; }
+.preset { display:flex; flex-wrap:wrap; align-items:center; }
+.preset.selected { background:#b3c9b812; }
+.preset-select { display:flex; flex:1; justify-content:space-between; align-items:center; gap:12px; min-width:0; text-align:left; padding:12px; }
+.preset-select span { overflow-wrap:anywhere; }
+.preset-select small { color:var(--quiet); white-space:nowrap; }
+.preset input { flex:1; min-width:120px; }
+.delete-confirm { width:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.delete-confirm span { flex:1; overflow-wrap:anywhere; }
+.time-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.time-header input { flex:1; min-width:130px; width:45%; background:transparent; color:var(--paper); border:0; border-bottom:1px solid var(--line); padding:12px 4px; }
+select { font:inherit; background:var(--panel); color:var(--sage); border:1px solid var(--line); border-radius:8px; min-height:48px; padding:8px; max-width:100%; }
+select:focus-visible { outline:2px solid var(--sky); }
+.time-total { display:flex; justify-content:center; align-items:center; gap:12px; padding-top:12px; flex-wrap:wrap; }
+.time-total .wheel-total { text-align:center; }

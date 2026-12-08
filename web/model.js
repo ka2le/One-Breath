@@ -87,7 +87,7 @@ export function plan(config, random = Math.random, chosen = null) {
     chosen ||
     cat.sections.map((s) => ({
       id: s.id,
-      opening: config.mix ? Math.floor(random() * s.openings.length) : 0,
+      opening: config.mix && config.guided === "guided-meditation" ? Math.floor(random() * s.openings.length) : 0,
     }));
   if (!chosen && config.mix && config.guided === "guided-meditation") {
     let middle = choices.slice(1, 7);
@@ -159,9 +159,9 @@ export function initial() {
       {
         id: "breath",
         name: "Breath",
-        config: guidedDefault("guided-meditation"),
+        config: guidedDefault("breath-glen-a"),
       },
-      { id: "body", name: "Body Scan", config: guidedDefault("body-scan") },
+      { id: "body", name: "Body Scan", config: { ...guidedDefault("body-scan-glen-a"), pause: pauseForMinutes("body-scan-glen-a", 14) } },
     ],
     rotation: { start: -1, interval: -1, end: -1 },
     session: null,
@@ -210,4 +210,31 @@ export function recordPractice(days, seconds, end = Date.now()) {
     cursor = until;
   }
   return days;
+}
+
+export const meditationType = (c) => !c.guided ? "chimes" : c.guided.startsWith("body-scan") ? "body" : "breath";
+export const voice = (c) => c.guided?.includes("glen") ? "glen" : c.mix ? "mixed" : "henry";
+export function withVoice(c, value) {
+  if (voice(c) === value) return c;
+  const body = meditationType(c) === "body";
+  const id = body ? value === "glen" ? "body-scan-glen-a" : "body-scan-current" : value === "glen" ? "breath-glen-a" : "guided-meditation";
+  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60), mix: !body && value === "mixed" };
+}
+export function withType(c, type) {
+  if (meditationType(c) === type) return c;
+  if (type === "chimes") {
+    const minutes = Math.max(1, Math.min(180, Math.round(duration(c) / 60)));
+    return { ...timerDefault(), minutes, interval: defaultInterval(minutes) };
+  }
+  let narrator = c.guided ? voice(c) : "glen";
+  if (type === "body" && narrator === "mixed") narrator = "henry";
+  const id = type === "body" ? narrator === "glen" ? "body-scan-glen-a" : "body-scan-current" : narrator === "glen" ? "breath-glen-a" : "guided-meditation";
+  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60), mix: narrator === "mixed" };
+}
+// Current working configurations and explicit saved baselines are independent.
+export function migratePresets(state) {
+  for (const p of state.presets) p.current ??= clone(p.config);
+  const selected = state.presets.find(p => p.id === state.editing);
+  if (selected) selected.current = clone(state.config);
+  return state;
 }

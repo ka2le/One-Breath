@@ -479,6 +479,684 @@
       "path": "audio/wood_b.flac",
       "sha256": "f5dc43e6dbcc643614d2f860489d4354fc6a2d35cbbc663bd9485abf42bf618b",
       "source": "app/src/main/res/raw/wood_b.flac"
+    },
+    {
+      "path": "audio/breath-glen-a/arrive-choose--opening-a.wav",
+      "sha256": "0e469e727fc2b427de231b638c9dcaff4e3a8cba0fb1b4788d6cf762feb08ae2",
+      "frames": 454656,
+      "source": "app/src/main/assets/breath-glen-a/arrive-choose--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/arrive-choose--shared-choice.wav",
+      "sha256": "92b8e220614372c896765320878197aab1bfa3ec62ef32792ba8ba5c1842c7bb",
+      "frames": 444416,
+      "source": "app/src/main/assets/breath-glen-a/arrive-choose--shared-choice.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/background-return--opening-a.wav",
+      "sha256": "3d26749d6d1c70179d9f11385dfd7dc426bd64646313e1c000f77c044b88260c",
+      "frames": 276480,
+      "source": "app/src/main/assets/breath-glen-a/background-return--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/background-return--shared-1.wav",
+      "sha256": "21c26163f40bc8ff3b0bf3c752b4c8a5b37199d128cdea1421fbf4f4c1e1eda2",
+      "frames": 352256,
+      "source": "app/src/main/assets/breath-glen-a/background-return--shared-1.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/breath-differences--opening-a.wav",
+      "sha256": "4462b55247158566cd2b32019625dce4c97acb9b87663c05922aaa3dd8b98c6e",
+      "frames": 217088,
+      "source": "app/src/main/assets/breath-glen-a/breath-differences--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/breath-differences--shared-1.wav",
+      "sha256": "89b2aa1148053e328a79f80f32faf280c6a55e2b623d376d1d783ae082a9d605",
+      "frames": 524288,
+      "source": "app/src/main/assets/breath-glen-a/breath-differences--shared-1.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/details-place--opening-a.wav",
+      "sha256": "a21615558bc02e304c1667d5444b1d5b9206b86e5c2fd1f3c7f42921aaa16e0b",
+      "frames": 245760,
+      "source": "app/src/main/assets/breath-glen-a/details-place--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/details-place--shared-choice.wav",
+      "sha256": "b3523b736d2c50d41d4c4512a12d57654ef53893fea398a9d1f70b6cdb24f807",
+      "frames": 552960,
+      "source": "app/src/main/assets/breath-glen-a/details-place--shared-choice.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/details-place--shared-details.wav",
+      "sha256": "549dc12701f1bbce3cd41748854ea565e0d0eedf502fedc19f0affd3df460bb3",
+      "frames": 249856,
+      "source": "app/src/main/assets/breath-glen-a/details-place--shared-details.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/effort--opening-a.wav",
+      "sha256": "3ad5e7990b69657938425fcee978fed9c6b0649cb8c8261730a6c15caee0a6f6",
+      "frames": 112640,
+      "source": "app/src/main/assets/breath-glen-a/effort--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/effort--shared.wav",
+      "sha256": "44910bb7411f431550e71fb148686afe0097893b0f901472e1e5978e67dd5511",
+      "frames": 368640,
+      "source": "app/src/main/assets/breath-glen-a/effort--shared.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/finish-expanded--acknowledge.wav",
+      "sha256": "b6a08250fe62d9d56338eedb396221c8eae22ae07eb526762b71c677737bdb9a",
+      "frames": 157696,
+      "source": "app/src/main/assets/breath-glen-a/finish-expanded--acknowledge.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/finish-expanded--day.wav",
+      "sha256": "98d1f52dd877d828871cd1c6a447582985ae7d6738e2d4849f4dc9c1b31bb5d0",
+      "frames": 139264,
+      "source": "app/src/main/assets/breath-glen-a/finish-expanded--day.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/finish-expanded--notice.wav",
+      "sha256": "e107e54b4dc9029396af3ceac6eaab6d503e77e087885fa1157315a57e184092",
+      "frames": 129024,
+      "source": "app/src/main/assets/breath-glen-a/finish-expanded--notice.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/finish-expanded--opening-a.wav",
+      "sha256": "d18360d31cdbcbe083ade1edabdc8e39bb8768ff8c5cc0f7edf2568ac7b42f13",
+      "frames": 126976,
+      "source": "app/src/main/assets/breath-glen-a/finish-expanded--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/finish-expanded--over.wav",
+      "sha256": "1cb1c03b39cf7ffbc64e9e6b451ebf284dee3be4c678cbaef6ce5b972a609a7f",
+      "frames": 143360,
+      "source": "app/src/main/assets/breath-glen-a/finish-expanded--over.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/fresh-sensation--shared.wav",
+      "sha256": "114c989467d7bb09bf638a344d6d624658af0fd2d0832e12f1af8c02a2b31798",
+      "frames": 278528,
+      "source": "app/src/main/assets/breath-glen-a/fresh-sensation--shared.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/fresh-start--opening-a.wav",
+      "sha256": "f9c1d79d520548ea6d194eff295734d6587942330302a97e8f128246f2d83ff9",
+      "frames": 339968,
+      "source": "app/src/main/assets/breath-glen-a/fresh-start--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/thoughts-return--opening-a.wav",
+      "sha256": "cdbb34162833b64cc361f80aa22b414ffbf763c710602821207ae4636e1a47f6",
+      "frames": 319488,
+      "source": "app/src/main/assets/breath-glen-a/thoughts-return--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/thoughts-return--shared.wav",
+      "sha256": "c891c0e904727c6915ac12534814ff7ad94d48585042e8ca6927000c515eb8cb",
+      "frames": 468992,
+      "source": "app/src/main/assets/breath-glen-a/thoughts-return--shared.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/whole-cycle--opening-a.wav",
+      "sha256": "b3f7db58047e4b34749451925be9616643f7c18301e75af016cf76a2bf6e8275",
+      "frames": 137216,
+      "source": "app/src/main/assets/breath-glen-a/whole-cycle--opening-a.wav"
+    },
+    {
+      "path": "audio/breath-glen-a/whole-cycle--shared.wav",
+      "sha256": "76b87e7635255e36098896888faf45b85ea13c55699f4db4ebd3b5da751f0204",
+      "frames": 391168,
+      "source": "app/src/main/assets/breath-glen-a/whole-cycle--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-ankles--opening-a.wav",
+      "sha256": "b14a58a6d301c1b1627bdd386c4c05d8aba54517d3162608f79cd9042cb11ed6",
+      "frames": 129024,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-ankles--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-belly--opening-a.wav",
+      "sha256": "1afe44292eab6742dfbcc849227f91b351b9923e478d279b7ee1c7a751009466",
+      "frames": 122880,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-belly--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-belly--shared.wav",
+      "sha256": "f24ae7ddbbb08ddfe3b75fd4be635595da6d64ca0290a0f6ee1df07426bc13aa",
+      "frames": 712704,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-belly--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-cheeks--opening-a.wav",
+      "sha256": "efe0e61489af275458558188b19e205e429c3acd95d6d0d05db493c5ec1d7a12",
+      "frames": 110592,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-cheeks--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-chest--opening-a.wav",
+      "sha256": "6ec61c80082e43c44f910ec7ad68c2802184d654122fa66744786386aab6eb9f",
+      "frames": 139264,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-chest--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-chest--shared.wav",
+      "sha256": "98df161e86610810819476e2df2e381c1a046bbc87e61364014fc3ff418c4793",
+      "frames": 317440,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-chest--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-elbows--opening-a.wav",
+      "sha256": "0dbeefd8ddc65d8be3a71ad340d5e2012078ae496b919d1330b2f9142bfb7b57",
+      "frames": 118784,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-elbows--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-eyes--opening-a.wav",
+      "sha256": "a43ce56601314625885fd5c4d176d3e215edbdc2ed6c75647ab35608b0d82b9c",
+      "frames": 137216,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-eyes--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-feet--opening-a.wav",
+      "sha256": "8c62c431eabbf18b898a3117f8e7164756095ecb529c87c4916712aab5d524d0",
+      "frames": 81920,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-feet--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-feet--shared.wav",
+      "sha256": "1693caa1ee63b296c8ff751b58c07156db0fb4fa2e34a46a134d1cac391e69fb",
+      "frames": 925696,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-feet--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-forearms--opening-a.wav",
+      "sha256": "016fdda5b3465cce4774622a2dfd0b9aacabd08078ab6f3e9bff58426cd4fcc0",
+      "frames": 137216,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-forearms--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-forehead--opening-a.wav",
+      "sha256": "5cda2256a3eccc2ac0b4f58f55cffcf23ab4e78add90608fcb1a0d906c91c96d",
+      "frames": 133120,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-forehead--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-hands--opening-a.wav",
+      "sha256": "cdd0d8cf604c109c5cdeb4f57030475fe0fb0cc1a2bb585ec7b4e84be5d33dea",
+      "frames": 225280,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-hands--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-hands--shared.wav",
+      "sha256": "6a5f32d2cd091336263866cfafdacfa3b17fd4247c96637cc66aea3af656df20",
+      "frames": 512000,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-hands--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-hips--opening-a.wav",
+      "sha256": "f14baa9031d74e8469fc0f56a4aa367ff769b143ffc7a39087081d50db9055bf",
+      "frames": 184320,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-hips--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-hips--shared.wav",
+      "sha256": "4ac042c5db0dd3a61c3d359d68dce1530242ae30b166b2d9dc02b55febfab20f",
+      "frames": 317440,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-hips--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-jaw--opening-a.wav",
+      "sha256": "c5b297d27277f6a850f1c9fa497f7c09acb343b6bef08633daa15295a027f954",
+      "frames": 96256,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-jaw--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-knees--opening-a.wav",
+      "sha256": "5dc12c201c3a8121a3761b95fd0f5ce9fbf4347499d8db5adc0d1615103ab760",
+      "frames": 135168,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-knees--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-leg-support--opening-a.wav",
+      "sha256": "b4788eb4c7c5492d52117f9035d78e0b769123cf6ae9e398f400061e604adc21",
+      "frames": 172032,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-leg-support--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-leg-support--shared.wav",
+      "sha256": "9c8ecb0aaeb04a18b6d5d2ad1de9bae015d92c24b349407fe49834a4a6e950f8",
+      "frames": 626688,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-leg-support--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-lips--opening-a.wav",
+      "sha256": "0c30fc035c5f9a82e758d234a81b3f48abf9884595bcdd06ea9371f9df401250",
+      "frames": 126976,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-lips--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-lower-legs--opening-a.wav",
+      "sha256": "6b23a57d1da76e88cb8e2f50cc2c869a9f834f447df7cb923b2f0eaa2b0f9319",
+      "frames": 112640,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-lower-legs--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-lower-legs--shared.wav",
+      "sha256": "44ad50f4370913706d0621af3a06f2bc2ac439270720f13cf9d896ff38864a4e",
+      "frames": 827392,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-lower-legs--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-neck--opening-a.wav",
+      "sha256": "760188cfa09680c3e7f5bd9e7a67f86d7d55e5619cede02908186af9e221d3c0",
+      "frames": 217088,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-neck--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-neck--shared.wav",
+      "sha256": "a2f7d9cded5a6c4290d6ec39e16b18cd3f41b71ce0c452e1e91c53aa97153088",
+      "frames": 317440,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-neck--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-neck-small--opening-a.wav",
+      "sha256": "62dab8bbcb999951a703929da2db9794219325bbe1b374b2898531dea33a2d59",
+      "frames": 227328,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-neck-small--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-neck-wide--opening-a.wav",
+      "sha256": "8b3492396bd6b2771aa40c84095bdcafba6deed469c78b38a5a2559eee3ecd9a",
+      "frames": 147456,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-neck-wide--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-neck-wide--shared.wav",
+      "sha256": "1c30712634862d2eea6cb441b52d57dbef3ac8642391d4d844eb303f1e0b90a2",
+      "frames": 294912,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-neck-wide--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-return--opening-a.wav",
+      "sha256": "f848ddfa60a0be5caa4196229b64cd2480879697481488901665eac081ae7f4f",
+      "frames": 180224,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-return--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-return--shared.wav",
+      "sha256": "fe53db4d3bbceda3fcaf28bb166a835f1933f9935c9ee871a65e6407e95a845e",
+      "frames": 182272,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-return--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-scalp--opening-a.wav",
+      "sha256": "2aff7b98e7a48e602e0554b804e3fdcc06bf82a9f4708c2db5cb773e799eff28",
+      "frames": 126976,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-scalp--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-scalp--shared.wav",
+      "sha256": "3209681f4f2e47b966b6308bb9554503d41cd1a20e66922a64483a75738cb9db",
+      "frames": 315392,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-scalp--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-settle--opening-a.wav",
+      "sha256": "df17d07f31701b886756cdc8a12943046f092b36bedb8a235e65182e2718a867",
+      "frames": 172032,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-settle--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-shoulders--opening-a.wav",
+      "sha256": "28daa047de2f8a595fd3f5f1a7d6becbf560b1b91f1f2c6f406c22a48a85e9af",
+      "frames": 120832,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-shoulders--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-shoulders--shared.wav",
+      "sha256": "15de9521d4fbce290fc598d78031161559f10ffed0a0abc18046647beac294c4",
+      "frames": 663552,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-shoulders--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-thighs--opening-a.wav",
+      "sha256": "1f21f0806bd2eba90b59f005d2c517eeb6459b5ff3d8546515f3262924df1383",
+      "frames": 112640,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-thighs--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-upper-arms--opening-a.wav",
+      "sha256": "f60145ae9628fabcb64c1b32bd9e3dc8600aa48e03ac5839194d02225db9cd25",
+      "frames": 149504,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-upper-arms--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-upper-arms--shared.wav",
+      "sha256": "1bff0d23991f0a889ac6afe56ca3bf6d5281a03b936d1aa5c5f36a1676e5f30d",
+      "frames": 139264,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-upper-arms--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-upper-back--opening-a.wav",
+      "sha256": "d39cce4cdd8a113710a375257e8a0120b8cf153aeafb28e62e232451435407d8",
+      "frames": 110592,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-upper-back--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-upper-back--shared.wav",
+      "sha256": "ca975e54bd5d50afa5770db0c418840a929d2d503c142bc7fa3ce654f4a13f0a",
+      "frames": 258048,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-upper-back--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-whole-body--opening-a.wav",
+      "sha256": "3097e17d88deb711e2f6fed2140ef36356fd0bb242e09fb4506b67e97ac73697",
+      "frames": 145408,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-whole-body--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-whole-body--shared.wav",
+      "sha256": "44c20e03dd3752151e313134c730faa2333b3aa373bf7b7260b56dfed2a971c6",
+      "frames": 649216,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-whole-body--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/body-v2-wrists--opening-a.wav",
+      "sha256": "ca54789a9a742322aaf15e6b979ef367de18e8b4cf3963ab3c73c45f0690f32d",
+      "frames": 110592,
+      "source": "app/src/main/assets/body-scan-glen-a/body-v2-wrists--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/closing--acknowledge.wav",
+      "sha256": "462b83588b72b2190caf3273f797f4c22bcfca3223d4cb1b405a1170721be2c2",
+      "frames": 198656,
+      "source": "app/src/main/assets/body-scan-glen-a/closing--acknowledge.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/finish-expanded--day.wav",
+      "sha256": "98d1f52dd877d828871cd1c6a447582985ae7d6738e2d4849f4dc9c1b31bb5d0",
+      "frames": 139264,
+      "source": "app/src/main/assets/body-scan-glen-a/finish-expanded--day.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/finish-expanded--notice.wav",
+      "sha256": "e107e54b4dc9029396af3ceac6eaab6d503e77e087885fa1157315a57e184092",
+      "frames": 129024,
+      "source": "app/src/main/assets/body-scan-glen-a/finish-expanded--notice.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/finish-expanded--opening-a.wav",
+      "sha256": "d18360d31cdbcbe083ade1edabdc8e39bb8768ff8c5cc0f7edf2568ac7b42f13",
+      "frames": 126976,
+      "source": "app/src/main/assets/body-scan-glen-a/finish-expanded--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-glen-a/finish-expanded--over.wav",
+      "sha256": "1cb1c03b39cf7ffbc64e9e6b451ebf284dee3be4c678cbaef6ce5b972a609a7f",
+      "frames": 143360,
+      "source": "app/src/main/assets/body-scan-glen-a/finish-expanded--over.wav"
+    },
+    {
+      "path": "audio/body-scan-current/ankles-lower-legs--shared.wav",
+      "sha256": "b6a55112a69b0c93e8a370ab8ad1e42fb8b8099f1858759b0daa256a32996402",
+      "frames": 777483,
+      "source": "app/src/main/assets/body-scan/ankles-lower-legs--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/belly--opening-a.wav",
+      "sha256": "d8fefb852fc1fb65fa355071916930ea388a38404d25b74d609b6911271672fc",
+      "frames": 135813,
+      "source": "app/src/main/assets/body-scan/belly--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/belly--shared.wav",
+      "sha256": "b6554070c2510ac76987e677d3c4c5aaffc45a2658cf1e12a56dcd004827df14",
+      "frames": 704718,
+      "source": "app/src/main/assets/body-scan/belly--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/chest-upper-back--shared.wav",
+      "sha256": "4c6771c6acd6c600a0087dfc52ecd4f71bde8606d8dbc8753a8fb54fb4ae20e9",
+      "frames": 748818,
+      "source": "app/src/main/assets/body-scan/chest-upper-back--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/closing--acknowledge.wav",
+      "sha256": "8e8e277658f5373633cfe73433a018cbdf8d6c6d1bc4d039278de8574e053376",
+      "frames": 210799,
+      "source": "app/src/main/assets/body-scan/closing--acknowledge.wav"
+    },
+    {
+      "path": "audio/body-scan-current/finish-expanded--day.wav",
+      "sha256": "f8d8c7e3a47fd2f51fabcc98e5758150faa6d271672b807655fe987e1779834b",
+      "frames": 163924,
+      "source": "app/src/main/assets/body-scan/finish-expanded--day.wav"
+    },
+    {
+      "path": "audio/body-scan-current/finish-expanded--notice.wav",
+      "sha256": "6d0173db9b0d2706d9d719264515ce16ed45713aa4a31e781afdd1a7ee2e91ef",
+      "frames": 125813,
+      "source": "app/src/main/assets/body-scan/finish-expanded--notice.wav"
+    },
+    {
+      "path": "audio/body-scan-current/finish-expanded--opening-a.wav",
+      "sha256": "3fb3a8e0d7db293f4d390a2bad23a2263a6246a3456ddc92d37fb97c6ff7b814",
+      "frames": 127890,
+      "source": "app/src/main/assets/body-scan/finish-expanded--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/finish-expanded--over.wav",
+      "sha256": "76ea29349f1536431552a6bfd71cb0ca9e2aa5e022164562cc3b5e521a15360c",
+      "frames": 154350,
+      "source": "app/src/main/assets/body-scan/finish-expanded--over.wav"
+    },
+    {
+      "path": "audio/body-scan-current/hands-arms--opening-a.wav",
+      "sha256": "3567d6e77f5aef0e23c1a29f2bd9d1127ec68c709bbed494a44a4f0a1ea6f78a",
+      "frames": 216567,
+      "source": "app/src/main/assets/body-scan/hands-arms--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/hips-lower-back--opening-a.wav",
+      "sha256": "e8a0def1e7a3d20d1f42e553c6cd052c1abb9472ccfdddc2f1a29661337fc685",
+      "frames": 168462,
+      "source": "app/src/main/assets/body-scan/hips-lower-back--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/knees-thighs--shared.wav",
+      "sha256": "71abe106407b34a988626f29e256bb805c20de891513e749728fdae01f18d4a4",
+      "frames": 706923,
+      "source": "app/src/main/assets/body-scan/knees-thighs--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/neck--opening-a.wav",
+      "sha256": "c458791f9be40864c03034541d950f1ecc48d646ebae79cf8bc5fe35a2e56ec7",
+      "frames": 215882,
+      "source": "app/src/main/assets/body-scan/neck--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-ankles.wav",
+      "sha256": "3cbfaafbe2dd597db9989a958838ced146057c7bdfa6da34ddec6746b0557c71",
+      "frames": 153664,
+      "source": "app/src/main/assets/body-scan/paced-ankles.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-cheeks.wav",
+      "sha256": "2dd9654886ae7e5b72455720b8736525f687e75319bbc747666d0493b53c96dc",
+      "frames": 66732,
+      "source": "app/src/main/assets/body-scan/paced-cheeks.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-chest.wav",
+      "sha256": "37697e5d1c951c9fe782f0c0c1fcf62544364ad229c468c94fbaefae22cc9a26",
+      "frames": 81040,
+      "source": "app/src/main/assets/body-scan/paced-chest.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-elbows.wav",
+      "sha256": "faa89753e3d99488630f06ba80bfde57c94cec02246aad3b6d27a88c0f3938e0",
+      "frames": 118756,
+      "source": "app/src/main/assets/body-scan/paced-elbows.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-eyes.wav",
+      "sha256": "8bbbe25bb703c010907fa9c540e20c1f6ad22c1e9b89ca61fd0dda6c6bd9c87e",
+      "frames": 150172,
+      "source": "app/src/main/assets/body-scan/paced-eyes.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-face-direct.wav",
+      "sha256": "e5db1e8d36bc7b41b0cfaa890238afe2c599a2f7134684acea74c89adab542b5",
+      "frames": 306495,
+      "source": "app/src/main/assets/body-scan/paced-face-direct.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-feet.wav",
+      "sha256": "13b7bcddac724aad875495419ffcc82b83a30b9109d44de04586575aabe08841",
+      "frames": 111713,
+      "source": "app/src/main/assets/body-scan/paced-feet.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-forearms.wav",
+      "sha256": "c69fca6447928ea138bc7752d6c63a67e73da14065919dfb22034e20ef8de93d",
+      "frames": 101604,
+      "source": "app/src/main/assets/body-scan/paced-forearms.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-forehead.wav",
+      "sha256": "df887f8091a4e42c12c119372de4298917567175bd8efec120a0e333f6c6a500",
+      "frames": 87414,
+      "source": "app/src/main/assets/body-scan/paced-forehead.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-hands-detail.wav",
+      "sha256": "4f45c2271a6e025d48a02414f8a43c618f607d2175a9cc45f2fc651ff36160c1",
+      "frames": 509872,
+      "source": "app/src/main/assets/body-scan/paced-hands-detail.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-hips-detail.wav",
+      "sha256": "28e6c18dfa9e13944fd85b11cc8eaced5161dcaac8af58c20ed08b3870f04aba",
+      "frames": 291480,
+      "source": "app/src/main/assets/body-scan/paced-hips-detail.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-jaw.wav",
+      "sha256": "0f040a86c8092f42668066d5188c3418b61a9970d01679ac1652a8b45b5d2bee",
+      "frames": 83408,
+      "source": "app/src/main/assets/body-scan/paced-jaw.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-knees.wav",
+      "sha256": "ea3267645e5cc053579ed97142ab0ec93c4457ec5d72adf1842e80ead3880208",
+      "frames": 127210,
+      "source": "app/src/main/assets/body-scan/paced-knees.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-lips.wav",
+      "sha256": "92e22e7a6953cd7801cb32c0b9b453b3ac979903b4a01e56985c4debfa24a706",
+      "frames": 121880,
+      "source": "app/src/main/assets/body-scan/paced-lips.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-lower-legs.wav",
+      "sha256": "6859436e0b923d498f77f56ab5b914433391da0e7cb3d383b63fd60aaf1cfe3d",
+      "frames": 124253,
+      "source": "app/src/main/assets/body-scan/paced-lower-legs.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-neck-detail.wav",
+      "sha256": "597075d0a6c2eb5cc8246b434695852721f752521913c44f8263f1011cfa9f93",
+      "frames": 323804,
+      "source": "app/src/main/assets/body-scan/paced-neck-detail.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-neck-small.wav",
+      "sha256": "9c5d0b7c7191180fa7a965601e1f4082851e27749207219b5db3e7e4452ae19f",
+      "frames": 152116,
+      "source": "app/src/main/assets/body-scan/paced-neck-small.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-neck-wide.wav",
+      "sha256": "b499d44ff27986e9a7154cd1e08a038ada0d60d3f8d35f7a9884e0ad5dd5a6e9",
+      "frames": 431217,
+      "source": "app/src/main/assets/body-scan/paced-neck-wide.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-return.wav",
+      "sha256": "73b10a423de29c4609f03bb36a95a0259c0fc1d13b49ccb90c4ee76239655b36",
+      "frames": 376635,
+      "source": "app/src/main/assets/body-scan/paced-return.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-scalp.wav",
+      "sha256": "63afbd2ff41e935fe648e3c7df7d5d449efa755b852cea404e7bdb0d58b9b721",
+      "frames": 58834,
+      "source": "app/src/main/assets/body-scan/paced-scalp.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-settle.wav",
+      "sha256": "59e003134ce437f3bdfb9e3102bc73582bfca027739bf805cf6ec08cd454ae8e",
+      "frames": 135824,
+      "source": "app/src/main/assets/body-scan/paced-settle.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-shoulders.wav",
+      "sha256": "71299dcf4f1b55cc445b9eeb11517fbd0823dde63b9413c51807eaf6e488f626",
+      "frames": 72767,
+      "source": "app/src/main/assets/body-scan/paced-shoulders.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-thighs.wav",
+      "sha256": "d435a173cc80f6e76f34b08d937011cc1219231265f5fb79ebcb6398397f364d",
+      "frames": 149738,
+      "source": "app/src/main/assets/body-scan/paced-thighs.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-upper-arms.wav",
+      "sha256": "057564dd32f65ccc78c16fd9c7f924a0b67859e48a821b96d4035d12e8edb938",
+      "frames": 84229,
+      "source": "app/src/main/assets/body-scan/paced-upper-arms.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-upper-back.wav",
+      "sha256": "3763b36ef93e47aa8f4bf7140a09f06987033465ae84e4e54e46e86a7533ffff",
+      "frames": 117410,
+      "source": "app/src/main/assets/body-scan/paced-upper-back.wav"
+    },
+    {
+      "path": "audio/body-scan-current/paced-wrists.wav",
+      "sha256": "7cd8269616e0520efb8ea717e4d0e613562e82819b4fe0e42266f9e4f979ec53",
+      "frames": 151052,
+      "source": "app/src/main/assets/body-scan/paced-wrists.wav"
+    },
+    {
+      "path": "audio/body-scan-current/settle-feet--shared.wav",
+      "sha256": "eca8e1322c1d0e1e86f5ac8832f1632219f4b87303f0a242c788fa3a61fe3071",
+      "frames": 952560,
+      "source": "app/src/main/assets/body-scan/settle-feet--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/upper-arms-shoulders--shared.wav",
+      "sha256": "a85712a57b08e52c860f3e8b44a564b2b61bbd28a6e3270595be1d6ca2273e82",
+      "frames": 747054,
+      "source": "app/src/main/assets/body-scan/upper-arms-shoulders--shared.wav"
+    },
+    {
+      "path": "audio/body-scan-current/whole-body--opening-a.wav",
+      "sha256": "bebfb5f287631dd9dcd89114df76741fbc8d369ec88aea1e31aa192c72630e02",
+      "frames": 297904,
+      "source": "app/src/main/assets/body-scan/whole-body--opening-a.wav"
+    },
+    {
+      "path": "audio/body-scan-current/whole-body--shared.wav",
+      "sha256": "1895d0d6bd2babc3b438265b1fb4abd015cefa01ae6c2c023d815015a1416d2b",
+      "frames": 855981,
+      "source": "app/src/main/assets/body-scan/whole-body--shared.wav"
     }
   ]
 }
