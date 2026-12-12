@@ -18,7 +18,7 @@ internal fun decodePresets(encoded: String?): List<MeditationPreset> = runCatchi
         val configuration = MeditationConfiguration(item.getInt("minutes"), item.getInt("intervalSeconds"),
             ChimeEvent.entries.associateWith { event ->
                 decodeChimeQueue(event, queues.optString(event.key).takeIf { queues.has(event.key) }, null, null)
-            }, item.optString("guidedAudioId").takeIf { it.isNotBlank() }, item.optBoolean("mixItUp", false),
+            }, item.optString("guidedAudioId").takeIf { it.isNotBlank() },
             if(item.has("guidedPauseSeconds") && !item.isNull("guidedPauseSeconds")) {
                 val seconds=item.getInt("guidedPauseSeconds")
                 if(version<6) GuidedPauses.migrateSeconds(item.optString("guidedAudioId"),seconds) else seconds
@@ -36,7 +36,7 @@ internal fun decodePresets(encoded: String?): List<MeditationPreset> = runCatchi
 private fun configurationJson(value: MeditationConfiguration): JSONObject {
     val configuration = value.normalized()
     return JSONObject().put("minutes", configuration.minutes).put("intervalSeconds", configuration.intervalSeconds)
-        .put("guidedAudioId", configuration.guidedAudioId).put("mixItUp", configuration.mixItUp)
+        .put("guidedAudioId", configuration.guidedAudioId)
         .put("guidedPauseSeconds", configuration.guidedPauseSeconds)
         .put("queues", JSONObject().also { queues -> configuration.cues.forEach { (event, cue) -> queues.put(event.key, cue.entryKeys) } })
 }

@@ -32,16 +32,16 @@ fun MeditationTimeEditor(store: BreathStore, onDismiss: () -> Unit, onChimes: ()
     val interval by store.intervalSeconds.collectAsStateWithLifecycle()
     val audio by store.guidedAudioId.collectAsStateWithLifecycle()
     val pause by store.guidedPauseSeconds.collectAsStateWithLifecycle()
-    val mixed by store.mixItUp.collectAsStateWithLifecycle()
     val cues by store.chimes.collectAsStateWithLifecycle()
     val preset = presets.firstOrNull { it.id == selected }
-    val configuration = MeditationConfiguration(minutes, interval, cues, audio, mixed, pause).normalized()
-    val name = preset?.name ?: "NEW MEDITATION"
+    val configuration = MeditationConfiguration(minutes, interval, cues, audio, pause).normalized()
+    val name = preset?.displayName ?: uiText("NEW MEDITATION", "NY MEDITATION")
     var editing by rememberSaveable(selected) { mutableStateOf(false) }
     var draft by rememberSaveable(selected) { mutableStateOf(name) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun keepName(value: String) {
+        if (value == name) return
         if(preset != null) store.renamePreset(preset.id, value)
         else if(value.isNotBlank()) store.saveCurrentPreset(value)
     }
@@ -76,25 +76,25 @@ fun MeditationTimeEditor(store: BreathStore, onDismiss: () -> Unit, onChimes: ()
                             onDone = ::finishName)
                         else Text(name, Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .clickable { draft = name; editing = true }
-                            .semantics { contentDescription = "Rename preset $name" }
+                            .semantics { contentDescription = (if (AppLanguage.swedish) "Byt namn på förvalet $name" else "Rename preset $name") }
                             .wrapContentHeight(Alignment.CenterVertically),
                             color = Paper, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    EditorDropdown("Meditation type", MeditationType.of(configuration).label,
+                    EditorDropdown(uiText("Meditation type", "Meditationstyp"), MeditationType.of(configuration).label,
                         MeditationType.entries, { it.label }, beforeExpand = ::finishName,
                         onChoose = { type -> finishName(); store.meditationType(type) })
                 }
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if(recording == null) PresetAction(Mark.BELL, "Chime settings") { finishName(); onChimes() }
+                        if(recording == null) PresetAction(Mark.BELL, uiText("Chime settings", "Signalinställningar")) { finishName(); onChimes() }
                     }
                     Text(timeLabel(configuration.durationMs), fontSize = 32.sp, fontWeight = FontWeight.Light, color = Paper,
                         modifier = Modifier.semantics {
-                            contentDescription = "${if(recording != null) "Guided" else "Meditation"} total ${timeLabel(configuration.durationMs)}"
+                            contentDescription = (if (AppLanguage.swedish) "${if(recording != null) "Guidad meditation" else "Meditation"}, totalt ${timeLabel(configuration.durationMs)}" else "${if(recording != null) "Guided" else "Meditation"} total ${timeLabel(configuration.durationMs)}")
                         })
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        if(recording != null) EditorDropdown("Voice for $name", GuidedVoice.selected(configuration).label,
+                        if(recording != null && GuidedVoice.options(recording.id).size > 1) EditorDropdown((if (AppLanguage.swedish) "Röst för $name" else "Voice for $name"), GuidedVoice.selected(configuration).label,
                             GuidedVoice.options(recording.id), { it.label }, beforeExpand = ::finishName,
                             onChoose = { voice -> finishName(); store.guidedVoice(voice) })
                     }
@@ -123,7 +123,7 @@ private fun <T> EditorDropdown(description: String, currentLabel: String, option
         TextButton(onClick = { beforeExpand(); expanded = true }, modifier = Modifier.widthIn(max = 160.dp).heightIn(min = 48.dp)
             .semantics {
                 contentDescription = "$description, $currentLabel"
-                stateDescription = if(expanded) "Expanded" else "Collapsed"
+                stateDescription = if(expanded) uiText("Expanded", "Utfälld") else uiText("Collapsed", "Hopfälld")
             }, contentPadding = PaddingValues(horizontal = 6.dp)) {
             Text(currentLabel, Modifier.weight(1f, fill = false), color = Sage, fontSize = 14.sp, maxLines = 2)
             Spacer(Modifier.width(6.dp))
@@ -136,7 +136,7 @@ private fun <T> EditorDropdown(description: String, currentLabel: String, option
                     onClick = { expanded = false; onChoose(option) },
                     trailingIcon = { if(chosen) BreathIcon(Mark.CHECK, modifier = Modifier.size(18.dp)) },
                     modifier = Modifier.heightIn(min = 48.dp).semantics {
-                        contentDescription = "Choose ${if(description.startsWith("Voice")) "voice" else "type"} ${label(option)}"
+                        contentDescription = (if (AppLanguage.swedish) "Välj ${if(description.startsWith("Röst")) "röst" else "typ"}: ${label(option)}" else "Choose ${if(description.startsWith("Voice")) "voice" else "type"} ${label(option)}")
                         selected = chosen
                         role = Role.RadioButton
                     })

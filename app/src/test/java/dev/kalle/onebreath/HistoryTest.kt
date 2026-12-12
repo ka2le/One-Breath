@@ -7,6 +7,39 @@ import java.time.ZoneId
 
 class HistoryTest {
     private val today=LocalDate.of(2026,11,11)
+    @Test fun meditationDefaultGapKeepsTheThirdDayAvailableUntilMidnight() {
+        val last=today.minusDays(3)
+        assertEquals(Streak(1,1),meditationStreak(setOf(last),today))
+        assertEquals(Streak(2,2),meditationStreak(setOf(last,today),today))
+        assertEquals(Streak(0,1),meditationStreak(setOf(last),today.plusDays(1)))
+    }
+    @Test fun meditationCountsOnlyActualCompletedDaysAcrossAllowedGaps() {
+        val days=setOf(today.minusDays(9),today.minusDays(6),today.minusDays(3),today)
+        assertEquals(Streak(4,4),meditationStreak(days,today))
+        assertEquals(Streak(1,1),meditationStreak(days,today,1))
+    }
+    @Test fun meditationGapBreakPreservesLongestAndExcludesFutureDays() {
+        val days=setOf(today.minusDays(12),today.minusDays(9),today.minusDays(6),today.minusDays(2),today.plusDays(1))
+        assertEquals(Streak(1,3),meditationStreak(days,today))
+        assertEquals(Streak(4,4),meditationStreak(days,today,4))
+        assertEquals(Streak(0,0),meditationStreak(emptySet(),today))
+        assertEquals(Streak(0,0),meditationStreak(setOf(today.plusDays(1)),today))
+    }
+    @Test fun dailyMeditationGapRetainsTheOriginalDailyPolicy() {
+        val days=setOf(today.minusDays(4),today.minusDays(2),today.minusDays(1))
+        assertEquals(streak(days,today),meditationStreak(days,today,1))
+        assertEquals(streak(days,today.plusDays(1)),meditationStreak(days,today.plusDays(1),1))
+    }
+    @Test fun registrationAndUndoPreserveConcurrentCompletionsAndOtherDailyTotals() {
+        val original=DayRecord(meditationMs=120_000,sessions=2,blockingTracked=true,limitExceeded=true,opens=7,appUsageMs=900_000)
+        val registered=original.registerMeditation()
+        assertEquals(3,registered.completedSessions)
+        assertEquals(original,registered.undoRegisteredMeditation())
+        val completedLater=registered.copy(meditationMs=180_000,sessions=3)
+        assertEquals(original.copy(meditationMs=180_000,sessions=3),completedLater.undoRegisteredMeditation())
+        assertEquals(1,registered.registerMeditation().undoRegisteredMeditation().registeredSessions)
+        assertEquals(DayRecord(),DayRecord().undoRegisteredMeditation())
+    }
     @Test fun noHistoryDoesNotInventAStreak() {assertEquals(Streak(0,0),streak(emptySet(),today))}
     @Test fun todayCanExtendAMeditationStreak() {
         assertEquals(Streak(3,3),streak(setOf(today.minusDays(2),today.minusDays(1),today),today))

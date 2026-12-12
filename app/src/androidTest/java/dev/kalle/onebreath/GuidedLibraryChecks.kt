@@ -81,21 +81,17 @@ class GuidedLibraryChecks(private val runner: Instrumentation) {
         check("old interrupted recording recovers paused at replacement beginning") {
             migrated.timer.value.let { it.status==TimerStatus.PAUSED && it.durationMs==600_000L && it.remainingMs==600_000L }
         }
-        check("fresh library has Default, Breath and Body Scan") { store.presets.value.map { it.name } == listOf("Default","Breath","Body Scan") }
+        check("fresh library has Default, Breath and Body Scan") { store.presets.value.map { it.name } == listOf("Default","Breath","Body Scan","Vision","Sound","Together") }
         launch(); tap("Meditation presets"); screenshot("guided-v3-presets")
         tap("Load preset Breath")
-        check("loading Breath stays ready") { store.timer.value.status == TimerStatus.IDLE && !store.mixItUp.value }
+        check("loading Breath stays ready") { store.timer.value.status == TimerStatus.IDLE }
         screenshot("guided-v3-breath-fixed")
-        tap("Mix it up")
-        check("checkbox saves working choice without changing snapshot") { store.mixItUp.value && !store.presets.value.first { it.id=="guided-meditation" }.configuration.mixItUp }
-        main { store.saveCurrentPreset("Breath","guided-meditation") }
-        check("explicit snapshot save retains Mix it up through storage") { BreathStore(context).presets.value.first { it.id=="guided-meditation" }.configuration.mixItUp }
-        screenshot("guided-v3-breath-mixed")
+        check("automatic variation needs no switch") { node("Mix it up")==null }
         tap("Start meditation")
         waitFor("mixed media advances") { store.timer.value.status==TimerStatus.RUNNING && !store.timer.value.waitingForAudio && store.timer.value.remainingMs < 599_500 }
         val plan = store.timer.value.guidedMixPlan ?: error("Missing session plan")
         check("new mixed session has approved plan and measured duration") { GuidedPlan.resolve(plan).spans.size==22 && store.timer.value.durationMs==GuidedPlan.resolve(plan).durationMs && store.timer.value.intervalMs==0L }
-        check("active controls cannot mutate session or choice") { !store.mixItUp(false) && !store.loadPreset("body-scan") && store.timer.value.guidedMixPlan==plan }
+        check("active controls cannot mutate session or choice") { !store.guidedPauseSeconds(1) && store.timer.value.guidedMixPlan==plan }
         val before = store.timer.value.remainingMs
         activity?.let { main { it.finish() } }; shell("input keyevent KEYCODE_SLEEP"); Thread.sleep(1800)
         check("closed activity and screen-off keep service media progress") { store.timer.value.remainingMs < before-700 && store.timer.value.guidedMixPlan==plan }
@@ -133,14 +129,14 @@ class GuidedLibraryChecks(private val runner: Instrumentation) {
         waitFor("mixed real media completion") { store.timer.value.status==TimerStatus.FINISHED }
         check("mixed completion records once") { store.history.value.values.sumOf { it.sessions }==sessions+1 }
         stop()
-        main { store.mixItUp(false) }; tap("Start meditation")
-        waitFor("fixed Breath media") { !store.timer.value.waitingForAudio && store.timer.value.remainingMs <599_500 }
-        check("unchecked Breath keeps a fixed section order in its resolved pause plan") { store.timer.value.guidedMixPlan!=null }
+        tap("Start meditation")
+        waitFor("second Breath media") { !store.timer.value.waitingForAudio && store.timer.value.remainingMs < store.timer.value.durationMs-500 }
+        check("second Breath has a plan") { store.timer.value.guidedMixPlan!=null }
         stop(); main { store.loadPreset("body-scan") }; Thread.sleep(500)
-        check("Body Scan has no mix control") { node("Mix it up")==null && !store.mixItUp.value }
+        check("Body Scan has no mix control") { node("Mix it up")==null }
         screenshot("guided-v3-body-scan")
-        tap("Start meditation"); waitFor("Body Scan plays") { !store.timer.value.waitingForAudio && store.timer.value.remainingMs <599_500 }
-        check("Body Scan uses its ordered phrase recording") { store.timer.value.guidedAudioId=="body-scan" && store.timer.value.guidedMixPlan!=null }
+        tap("Start meditation"); waitFor("Body Scan plays") { !store.timer.value.waitingForAudio && store.timer.value.remainingMs < store.timer.value.durationMs-500 }
+        check("Body Scan uses its ordered phrase recording") { GuidedMeditations.isBodyScan(store.timer.value.guidedAudioId) && store.timer.value.guidedMixPlan!=null }
         main { MeditationService.command(context,MeditationService.PAUSE) }; waitFor("body paused") { store.timer.value.status==TimerStatus.PAUSED }
         main { store.session(store.timer.value.copy(remainingMs=1200)); MeditationService.command(context,MeditationService.RESUME) }
         waitFor("Body Scan actual completion") { store.timer.value.status==TimerStatus.FINISHED }

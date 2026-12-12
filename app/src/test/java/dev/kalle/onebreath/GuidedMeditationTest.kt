@@ -5,7 +5,7 @@ import org.junit.Test
 
 class GuidedMeditationTest {
     @Test fun recordingDurationIncludesMeasuredSpeechAndWholeSecondPracticePauses() {
-        val configuration = guidedConfiguration().normalized()
+        val configuration = guidedConfiguration(GuidedMeditations.first).normalized()
         assertEquals(GuidedPauses.durationMs(GuidedMeditations.first.id,53), configuration.durationMs)
         assertEquals(11, configuration.minutes)
         assertEquals("10:03", timeLabel(configuration.durationMs))

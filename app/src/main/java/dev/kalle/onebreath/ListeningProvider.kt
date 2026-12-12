@@ -33,12 +33,14 @@ class ListeningProvider : ContentProvider() {
                     challenge = null; listeningVisit = null
                 }
                 Bundle.EMPTY
-            } else request(extras?.getString("confirmation"), visit)
+            } else request(extras?.getString("confirmation"), visit, extras?.getString("uiLanguage") == "sv")
         }
         if (Looper.myLooper() == Looper.getMainLooper()) task.run() else Handler(Looper.getMainLooper()).post(task)
         return try { task.get(3, TimeUnit.SECONDS) } catch (error: Exception) { task.cancel(false); throw error }
     }
-    private fun request(confirmation: String?, visit: String): Bundle {
+    private fun request(confirmation: String?, visit: String, swedish: Boolean): Bundle {
+        // The receiving player also reads this warning aloud. Older clients expect English.
+        fun warningText(en: String, sv: String) = if (swedish) sv else en
         val store = requireNotNull(context).breathStore
         val now = SystemClock.elapsedRealtime()
         val today = LocalDate.now()
@@ -59,13 +61,16 @@ class ListeningProvider : ContentProvider() {
         val confirmed = confirmation != null && previous?.token == confirmation && previous.state == state && now < previous.until
         val decision = listeningDecision(active, all, unlocked, store.taskUnlock.value[BUDS] == true,
             repeat, usage.reached, store.repeatShouldPause(BUDS, now), confirmed)
-        val result = Bundle().apply { putInt("version", 1) }
+        val result = Bundle().apply {
+            putInt("version", 1)
+            putString("uiLanguage", if (swedish) "sv-SE" else "en")
+        }
         when (decision) {
             ListeningDecision.OPEN_APP -> {
                 challenge = null
                 result.putString("status", "blocked")
-                result.putString("message", if (all) "One Breath: Block all is active. Open One Breath to change it."
-                    else "One Breath: complete Task unlock in Buds on your screen before listening.")
+                result.putString("message", if (all) warningText("One Breath: Block all is active. Open One Breath to change it.", "One Breath: Blockera allt är aktiverat. Öppna One Breath för att ändra det.")
+                    else warningText("One Breath: complete Task unlock in Buds on your screen before listening.", "One Breath: Lös uppgiften för upplåsning i Buds på skärmen innan du lyssnar."))
             }
             ListeningDecision.WARN -> {
                 val next = if (previous?.state == state && now < previous.until) previous
@@ -74,8 +79,8 @@ class ListeningProvider : ContentProvider() {
                 val days = currentLimitStreak(store.history.value, today)
                 result.putString("status", "warn")
                 result.putString("confirmation", next.token)
-                result.putString("message", "One Breath: maximum reached." +
-                    (if (days > 0) " Continuing will break your $days day streak." else "") + " Press Play again to listen.")
+                result.putString("message", warningText("One Breath: maximum reached.", "One Breath: Gränsen är nådd.") +
+                    (if (days > 0) (if (swedish) " Om du fortsätter bryts din svit på $days ${if (days == 1) "dag" else "dagar"}." else " Continuing will break your $days day streak.") else "") + warningText(" Press Play again to listen.", " Tryck på Spela upp igen för att lyssna."))
             }
             ListeningDecision.ALLOW, ListeningDecision.COUNT -> {
                 challenge = null

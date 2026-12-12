@@ -32,13 +32,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class HistoryMetric(val label: String,val mark: Mark) {
-    MEDITATION("Meditation",Mark.MEDITATE), LIMITS("Limits",Mark.BLOCK), USAGE("App time",Mark.HISTORY)
+private enum class HistoryMetric(private val labelEn: String,val mark: Mark) {
+    MEDITATION("Meditation",Mark.MEDITATE), LIMITS("Limits",Mark.BLOCK), USAGE("App time",Mark.HISTORY);
+
+    val label: String get() = enumText(labelEn)
 }
 
 @Composable
 fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Unit) {
     val history by store.history.collectAsStateWithLifecycle()
+    val streakGap by store.meditationStreakGap.collectAsStateWithLifecycle()
+    val registrationUndo by store.meditationRegistrationUndo.collectAsStateWithLifecycle()
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -46,6 +50,7 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
     var metricIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var usageFailed by remember { mutableStateOf(false) }
+    var registering by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(owner,usageReady) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while(isActive) {
@@ -69,7 +74,7 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
     fun value(day: LocalDate): Long? {
         val record=history[day]
         return when(metric) {
-            HistoryMetric.MEDITATION -> if(day<store.historySince) null else record?.meditationMs ?: 0
+            HistoryMetric.MEDITATION -> if(day<store.historySince && (record?.completedSessions ?: 0)==0) null else record?.meditationMs ?: 0
             HistoryMetric.LIMITS -> completedLimitValue(day,today,record)
             HistoryMetric.USAGE -> record?.appUsageMs
         }
@@ -83,19 +88,21 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
     val limitStatuses=days.map {limitDayStatus(it,today,history[it])}
     val detail=when(metric) {
         HistoryMetric.MEDITATION -> values[index]?.let {
-            val sessions=dayRecord?.sessions ?: 0
-            "${durationLabel(it)} · $sessions ${if(sessions==1) "session" else "sessions"}"
-        } ?: "No data"
+            val sessions=dayRecord?.completedSessions ?: 0
+            val registered=dayRecord?.registeredSessions ?: 0
+            (if (AppLanguage.swedish) "${durationLabel(it)} · $sessions pass" else "${durationLabel(it)} · $sessions ${if(sessions==1) "session" else "sessions"}") +
+                if(registered>0) (if (AppLanguage.swedish) " · $registered ${if (registered == 1) "registrerat" else "registrerade"}" else " · $registered registered") else ""
+        } ?: uiText("No data", "Inga uppgifter")
         HistoryMetric.LIMITS -> limitStatuses[index].label
-        HistoryMetric.USAGE -> values[index]?.let(::durationLabel) ?: "No data"
+        HistoryMetric.USAGE -> values[index]?.let(::durationLabel) ?: uiText("No data", "Inga uppgifter")
     }
-    val meditationStreak=streak(history.filterValues {it.sessions>0}.keys,today)
+    val meditationStreak=meditationStreak(history.filterValues {it.completedSessions>0}.keys,today,streakGap)
     val longestLimitStreak=streak(history.filterValues {it.withinLimits}.keys,today,completedDaysOnly=true).longest
     val currentLimitDays=currentLimitStreak(history,today)
-    val dateFormat=DateTimeFormatter.ofPattern("d MMM",Locale.getDefault())
+    val dateFormat=DateTimeFormatter.ofPattern("d MMM",AppLanguage.locale)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(4.dp)) {
-            listOf(false to "Week",true to "Month").forEach { (isMonth,label) ->
+            listOf(false to uiText("Week", "Vecka"),true to uiText("Month", "Månad")).forEach { (isMonth,label) ->
                 Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(20.dp)).background(if(month==isMonth) Sage.copy(alpha=.13f) else Color.Transparent)
                     .selectable(month==isMonth,role=Role.Tab) {month=isMonth},contentAlignment=Alignment.Center) {
                     Text(label,color=if(month==isMonth) Sage else Quiet)
@@ -103,11 +110,11 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
             }
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            IconAction(Mark.BACK,"Previous period") {selectedEpochDay=end.minusDays(count.toLong()).toEpochDay()}
+            IconAction(Mark.BACK,uiText("Previous period", "Föregående period")) {selectedEpochDay=end.minusDays(count.toLong()).toEpochDay()}
             Text("${start.format(dateFormat)} – ${end.format(dateFormat)}",Modifier.weight(1f),color=Quiet,
                 textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=14.sp)
-            if(selectedDay != today) TextButton(onClick={selectedEpochDay=today.toEpochDay()},modifier=Modifier.heightIn(min=48.dp)) {Text("Today")}
-            IconButton(onClick={selectedEpochDay=end.plusDays(count.toLong()).coerceAtMost(today).toEpochDay()},enabled=end<today,modifier=Modifier.size(48.dp).semantics {contentDescription="Next period"}) {
+            if(selectedDay != today) TextButton(onClick={selectedEpochDay=today.toEpochDay()},modifier=Modifier.heightIn(min=48.dp)) {Text(uiText("Today", "I dag"))}
+            IconButton(onClick={selectedEpochDay=end.plusDays(count.toLong()).coerceAtMost(today).toEpochDay()},enabled=end<today,modifier=Modifier.size(48.dp).semantics {contentDescription=uiText("Next period", "Nästa period")}) {
                 BreathIcon(Mark.ARROW,color=if(end<today) Quiet else Line)
             }
         }
@@ -115,7 +122,7 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
             HistoryMetric.entries.forEachIndexed { i,item ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if(i==metricIndex) Sage.copy(alpha=.1f) else Panel)
                     .selectable(i==metricIndex,role=Role.Tab) {metricIndex=i}
-                    .semantics {contentDescription="${item.label} graph"}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    .semantics {contentDescription=(if (AppLanguage.swedish) "Diagram för ${item.label.lowercase()}" else "${item.label} graph")}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     BreathIcon(item.mark,modifier=Modifier.size(20.dp),color=if(i==metricIndex) Sage else Quiet)
                     Text(item.label,fontSize=12.sp,color=if(i==metricIndex) Sage else Quiet,modifier=Modifier.padding(top=6.dp))
                 }
@@ -127,20 +134,20 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
                     Column(Modifier.weight(1f)) {
                         Text(if(values.all {it==null}) "—" else if(metric==HistoryMetric.LIMITS) dayLabel(values.filterNotNull().sum().toInt()) else durationLabel(values.filterNotNull().sum()),
                             fontSize=26.sp,color=Paper)
-                        if(metric==HistoryMetric.USAGE) Text("${values.count {it!=null}}/$count days available",fontSize=12.sp,color=Quiet)
+                        if(metric==HistoryMetric.USAGE) Text((if (AppLanguage.swedish) "Data för ${values.count {it!=null}} av $count dagar" else "${values.count {it!=null}}/$count days available"),fontSize=12.sp,color=Quiet)
                     }
                     Text(if(delta==null) "Δ —" else "Δ ${if(delta>0) "+" else ""}${delta.roundToInt()}%",fontSize=14.sp,color=Quiet)
                 }
-                Text("vs previous $count days",fontSize=12.sp,color=Quiet)
+                Text((if (AppLanguage.swedish) "jämfört med föregående $count dagar" else "vs previous $count days"),fontSize=12.sp,color=Quiet)
                 Canvas(Modifier.fillMaxWidth().height(150.dp)
                     .pointerInput(days,metric) {detectTapGestures {selectIndex((it.x/size.width*count).toInt())}}
                     .semantics {
-                        contentDescription="Daily ${metric.label.lowercase()} chart"
+                        contentDescription=(if (AppLanguage.swedish) "Dagligt diagram över ${metric.label.lowercase()}" else "Daily ${metric.label.lowercase()} chart")
                         stateDescription="${day.format(dateFormat)}: $detail"
                         progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..(count-1).toFloat(),count-2)
                         setProgress {selectIndex(it.roundToInt()); true}
-                        customActions=listOf(CustomAccessibilityAction("Previous day") {selectIndex(index-1);true},
-                            CustomAccessibilityAction("Next day") {selectIndex(index+1);true})
+                        customActions=listOf(CustomAccessibilityAction(uiText("Previous day", "Föregående dag")) {selectIndex(index-1);true},
+                            CustomAccessibilityAction(uiText("Next day", "Nästa dag")) {selectIndex(index+1);true})
                     }) {
                     val cell=size.width/count; val max=(values.filterNotNull().maxOrNull() ?: 1).coerceAtLeast(1).toFloat()
                     values.forEachIndexed { i,v ->
@@ -160,21 +167,27 @@ fun HistoryScreen(store: BreathStore,usageReady: Boolean,onUsageAccess: () -> Un
                     Text(start.format(dateFormat),fontSize=12.sp,color=Quiet); Text(end.format(dateFormat),fontSize=12.sp,color=Quiet)
                 }
                 Text("${day.format(dateFormat)} · $detail",fontSize=14.sp,color=if(metric==HistoryMetric.LIMITS && dayRecord?.limitExceeded==true) OverAllowance else Sage)
-                if(metric==HistoryMetric.USAGE && !usageReady) TextButton(onClick=onUsageAccess,modifier=Modifier.heightIn(min=48.dp)) {Text("Usage access")}
-                if(metric==HistoryMetric.USAGE && usageFailed) Text("Usage unavailable",fontSize=13.sp,color=Quiet)
+                if(metric==HistoryMetric.USAGE && !usageReady) TextButton(onClick=onUsageAccess,modifier=Modifier.heightIn(min=48.dp)) {Text(uiText("Usage access", "Åtkomst till användningsdata"))}
+                if(metric==HistoryMetric.USAGE && usageFailed) Text(uiText("Usage unavailable", "Användningsdata saknas"),fontSize=13.sp,color=Quiet)
             }
         }
-        StatsCard(Mark.MEDITATE,"Meditation",listOf(
-            "Current streak" to dayLabel(meditationStreak.current), "Longest streak" to dayLabel(meditationStreak.longest),
-            "Total time" to durationLabel(history.values.sumOf {it.meditationMs}), "Sessions" to "${history.values.sumOf {it.sessions}}"))
-        StatsCard(Mark.BLOCK,"Limits",listOf(
-            "Current streak" to dayLabel(currentLimitDays), "Longest streak" to dayLabel(longestLimitStreak),
-            "Days within limits" to "${history.count {it.key<today && it.value.withinLimits}}",
-            "Total opens" to "${history.values.sumOf {it.opens}}"))
+        MeditationHistoryCard(meditationStreak, streakGap, history, registrationUndo,
+            onGapChange=store::meditationStreakGap, onRegister={registering=true}, onUndo=store::undoMeditationRegistration)
+        StatsCard(Mark.BLOCK,uiText("Limits", "Gränser"),listOf(
+            uiText("Current streak", "Pågående svit") to dayLabel(currentLimitDays), uiText("Longest streak", "Längsta svit") to dayLabel(longestLimitStreak),
+            uiText("Days within limits", "Dagar inom gränserna") to "${history.count {it.key<today && it.value.withinLimits}}",
+            uiText("Total opens", "Antal öppningar") to "${history.values.sumOf {it.opens}}"))
         val usageValues=days.mapNotNull {history[it]?.appUsageMs}
-        StatsCard(Mark.HISTORY,"App time · $count days",listOf(
-            "Total time · ${usageValues.size}/$count days available" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()),
-            "Daily average" to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()/usageValues.size)))
+        StatsCard(Mark.HISTORY,(if (AppLanguage.swedish) "Apptid · $count dagar" else "App time · $count days"),listOf(
+            (if (AppLanguage.swedish) "Total tid · data för ${usageValues.size} av $count dagar" else "Total time · ${usageValues.size}/$count days available") to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()),
+            uiText("Daily average", "Dagligt snitt") to if(usageValues.isEmpty()) "—" else durationLabel(usageValues.sum()/usageValues.size)))
+    }
+    if(registering) RegisterMeditationPicker(selectedDay, today, onDismiss={registering=false}) { date ->
+        if(store.registerMeditation(date)) {
+            selectedEpochDay=date.toEpochDay()
+            metricIndex=HistoryMetric.MEDITATION.ordinal
+            registering=false
+        }
     }
 }
 
@@ -206,4 +219,4 @@ fun durationLabel(ms: Long): String {
     return if(minutes<60) "$minutes min" else "${minutes/60} h ${minutes%60} min"
 }
 
-private fun dayLabel(value: Int) = "$value ${if(value==1) "day" else "days"}"
+private fun dayLabel(value: Int) = (if (AppLanguage.swedish) "$value ${if(value==1) "dag" else "dagar"}" else "$value ${if(value==1) "day" else "days"}")

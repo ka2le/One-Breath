@@ -43,7 +43,8 @@ internal class GuidedPlayback(private val context: Context, private val interrup
                         GuidedMeditations.bodyScan.id -> R.raw.body_scan
                         GuidedMeditations.glenBreath.id -> R.raw.breath_glen_a
                         GuidedMeditations.glenBodyScan.id -> R.raw.body_scan_glen_a
-                        else -> R.raw.guided_meditation
+                        GuidedMeditations.first.id -> R.raw.guided_meditation
+                        else -> error("Missing guided plan")
                     }, attributes, 0)
                 else MediaPlayer().apply {
                     setAudioAttributes(attributes); setDataSource(file.absolutePath)

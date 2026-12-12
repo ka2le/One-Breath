@@ -40,9 +40,11 @@ class BreathChecks : Instrumentation() {
     private var glenVoices = false
     private var presetKeyboard = false
     private var presetMenu = false
+    private var studio = false
     private var presetTypes = false
     private var guidedPauses = false
     override fun onCreate(arguments: Bundle?) {
+        studio = arguments?.getString("checks") == "studio"
         presetTypes = arguments?.getString("checks") == "preset_types"
         glenVoices = arguments?.getString("checks") == "glen_voices"
         presetKeyboard = arguments?.getString("checks") == "preset_keyboard"
@@ -74,7 +76,9 @@ class BreathChecks : Instrumentation() {
         var resultCode=Activity.RESULT_OK
         var resultText=""
         try {
-            if (presetTypes) {
+            if (studio) {
+                resultText = PresetTypeChecks(this).runStudio()
+            } else if (presetTypes) {
                 resultText = PresetTypeChecks(this).run()
             } else if (glenVoices) {
                 resultText = GlenVoiceChecks(this).run()
@@ -247,7 +251,9 @@ class BreathChecks : Instrumentation() {
             tap("Preview Block")
             waitFor("preview always shows a counter") {node("Today: 0/10")!=null}
             tap("Open App")
-            waitFor("preview closes") {node("Not now")==null}
+            waitFor("preview returns to Settings") {node("Preview Block")!=null}
+            tap("Close settings sheet")
+            waitFor("settings closed") {node("Block")!=null}
             check("preview does not count as an app open") {store.usage(browserPackage).opens==0 && store.usage(targetContext.packageName).opens==0}
             tap("Block")
             runOnMainSync {store.select(browserPackage); store.allowance(browserPackage,1)}

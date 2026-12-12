@@ -42,17 +42,18 @@ fun nextReminderTime(rule: MeditationReminder, now: Instant, zone: ZoneId, consi
 /** Missing/invalid saved sets recover to the legacy daily schedule. Never feed an empty set to alarms. */
 fun normalizedReminderWeekdays(days: Set<Int>): Set<Int> = days.filter { it in 1..7 }.toSet().ifEmpty { (1..7).toSet() }
 
-fun reminderWeekdayLabel(day: DayOfWeek): String = day.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+fun reminderWeekdayLabel(day: DayOfWeek): String = day.getDisplayName(java.time.format.TextStyle.SHORT, AppLanguage.locale)
+    .trimEnd('.').replaceFirstChar { it.uppercase() }
 
 fun reminderWeekdaysSummary(weekdays: Set<Int>): String = when (weekdays) {
-    (1..7).toSet() -> "Every day"
-    (1..5).toSet() -> "Weekdays"
-    setOf(6, 7) -> "Weekends"
+    (1..7).toSet() -> uiText("Every day", "Varje dag")
+    (1..5).toSet() -> uiText("Weekdays", "Vardagar")
+    setOf(6, 7) -> uiText("Weekends", "Helger")
     else -> weekdays.sorted().joinToString(" · ") { reminderWeekdayLabel(DayOfWeek.of(it)) }
 }
 
 fun meditationReminderText(days: Int, hasCompletion: Boolean): String = when {
-    days == 0 -> "No meditation completed today."
-    hasCompletion -> "It's been $days ${if (days == 1) "day" else "days"} since your last meditation."
-    else -> "It's been $days ${if (days == 1) "day" else "days"} without a completed meditation."
+    days == 0 -> uiText("No meditation completed today.", "Ingen slutförd meditation i dag.")
+    hasCompletion -> (if (AppLanguage.swedish) "Det har gått $days ${if (days == 1) "dag" else "dagar"} sedan din senaste meditation." else "It's been $days ${if (days == 1) "day" else "days"} since your last meditation.")
+    else -> (if (AppLanguage.swedish) "Det har gått $days ${if (days == 1) "dag" else "dagar"} utan en slutförd meditation." else "It's been $days ${if (days == 1) "day" else "days"} without a completed meditation.")
 }

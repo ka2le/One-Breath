@@ -54,7 +54,7 @@ fun TimePicker(value: Int, chime: Int, onChange: (minutes: Int, chime: Int) -> U
             listOf(5,10,20,30).forEach { minutes ->
                 FilterChip(selected=value==minutes,onClick={ duration(minutes); reset++ },
                     label={ Text("$minutes",fontSize=15.sp) },modifier=Modifier.weight(1f).heightIn(min=48.dp)
-                        .semantics {contentDescription="$minutes minute preset"},
+                        .semantics {contentDescription=(if (AppLanguage.swedish) "Förval på $minutes min" else "$minutes minute preset")},
                     colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
             }
         }
@@ -81,8 +81,8 @@ private fun ChimeSlider(minutes: Int, value: Int, modifier: Modifier, onChange: 
                 }
             }
             .semantics {
-                contentDescription="Interval chime slider"
-                stateDescription=if(value==0) "Off" else "Every ${chimeLabel(value)}"
+                contentDescription=uiText("Interval chime slider", "Reglage för intervallsignal")
+                stateDescription=if(value==0) uiText("Off", "Av") else (if (AppLanguage.swedish) "Intervall: ${chimeLabel(value)}" else "Every ${chimeLabel(value)}")
                 progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..choices.lastIndex.toFloat(),choices.size-2)
                 setProgress { v -> change(choices[v.roundToInt().coerceIn(0,choices.lastIndex)]); true }
             }) {
@@ -102,7 +102,7 @@ private fun ChimeSlider(minutes: Int, value: Int, modifier: Modifier, onChange: 
 
 @Composable
 fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
-    description: String = "Meditation minutes wheel", unit: String = "minutes", height: Dp = 240.dp,
+    description: String = uiText("Meditation minutes wheel", "Minuthjul för meditation"), unit: String = uiText("minutes", "minuter"), height: Dp = 240.dp,
     valueText: (Int) -> String = { it.toString() }, onSelect: (Int) -> Unit) {
     val state=rememberLazyListState(initialFirstVisibleItemIndex=value-range.first)
     val selected by rememberUpdatedState(onSelect)
@@ -136,8 +136,8 @@ fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
         contentDescription=description
         stateDescription="${valueText(value)} $unit"
         customActions=listOf(
-            CustomAccessibilityAction("Increase $unit") { pick((value+1).coerceAtMost(range.last)); true },
-            CustomAccessibilityAction("Decrease $unit") { pick((value-1).coerceAtLeast(range.first)); true })
+            CustomAccessibilityAction((if (AppLanguage.swedish) "Öka $unit" else "Increase $unit")) { pick((value+1).coerceAtMost(range.last)); true },
+            CustomAccessibilityAction((if (AppLanguage.swedish) "Minska $unit" else "Decrease $unit")) { pick((value-1).coerceAtLeast(range.first)); true })
     },state=state,contentPadding=PaddingValues(vertical=(height-48.dp)/2),
         flingBehavior=rememberSnapFlingBehavior(state,snapPosition=SnapPosition.Center)) {
         items(range.count(),key={it}) { index ->

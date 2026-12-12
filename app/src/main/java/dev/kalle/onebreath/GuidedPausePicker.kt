@@ -18,12 +18,12 @@ import androidx.compose.ui.unit.sp
 fun GuidedPausePicker(recording: GuidedRecording, seconds: Int, onChange: (Int) -> Unit, wheelHeight: androidx.compose.ui.unit.Dp = 240.dp) {
     var reset by remember(recording.id) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
-        Text("Pause",fontSize=14.sp,color=Quiet,modifier=Modifier.padding(top=8.dp))
+        Text(pauseLabel(recording.id),fontSize=14.sp,color=Quiet,modifier=Modifier.padding(top=8.dp))
         Box(Modifier.fillMaxWidth().height(wheelHeight),contentAlignment=Alignment.Center) {
             Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=.08f)))
             Row(verticalAlignment=Alignment.CenterVertically) {
                 key(recording.id) {
-                    NumberWheel(seconds,0..GuidedPauses.MAX_SECONDS,reset,Modifier.weight(1f),"Guided pause seconds wheel","seconds",
+                    NumberWheel(seconds,0..GuidedPauses.MAX_SECONDS,reset,Modifier.weight(1f),uiText("Guided pause seconds wheel", "Sekundhjul för guidade pauser"),uiText("seconds", "sekunder"),
                         height=wheelHeight) { onChange(it) }
                 }
                 Text("s",fontSize=15.sp,color=Quiet,modifier=Modifier.width(48.dp))
@@ -41,11 +41,11 @@ fun GuidedDurationShortcuts(id: String, seconds: Int, enabled: Boolean, inSheet:
             val pause = GuidedPauses.forMinutes(id,minutes)
             if(inSheet) FilterChip(selected=seconds==pause,onClick={onChange(pause)},enabled=enabled,
                 label={Text("$minutes",fontSize=15.sp)},modifier=Modifier.weight(1f).heightIn(min=48.dp)
-                    .semantics { contentDescription="$minutes minute guided preset" },
+                    .semantics { contentDescription=(if (AppLanguage.swedish) "Guidat förval på $minutes min" else "$minutes minute guided preset") },
                 colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
             else Surface(onClick={onChange(pause)},enabled=enabled,shape=RoundedCornerShape(20.dp),
                 color=if(seconds==pause && enabled) Sage.copy(alpha=.12f) else Panel,
-                modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics { contentDescription="$minutes minute guided preset" }) {
+                modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics { contentDescription=(if (AppLanguage.swedish) "Guidat förval på $minutes min" else "$minutes minute guided preset") }) {
                 Text("$minutes",modifier=Modifier.padding(vertical=13.dp),fontSize=15.sp,
                     textAlign=androidx.compose.ui.text.style.TextAlign.Center,
                     color=if(seconds==pause && enabled) Sage else Quiet)
@@ -53,3 +53,6 @@ fun GuidedDurationShortcuts(id: String, seconds: Int, enabled: Boolean, inSheet:
         }
     }
 }
+
+internal fun pauseLabel(id: String) = if (Studio[id] == null) uiText("Pause", "Paus")
+    else uiText("Avg. pause", "Snittpaus")

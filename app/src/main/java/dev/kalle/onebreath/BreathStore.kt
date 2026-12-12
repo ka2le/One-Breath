@@ -14,6 +14,10 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 class BreathApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        AppLanguage.load(this)
+    }
     val store by lazy { BreathStore(this) }
 }
 val Context.breathStore: BreathStore get() = (applicationContext as BreathApplication).store
@@ -124,8 +128,6 @@ class BreathStore(private val context: Context) {
     private val freshTimer = !preferences.contains("minutes") && !preferences.contains("queue:start") && !preferences.contains("sound:start")
     private val _guidedAudioId = MutableStateFlow(GuidedMeditations.find(preferences.getString("guided_audio", null))?.id)
     val guidedAudioId = _guidedAudioId.asStateFlow()
-    private val _mixItUp = MutableStateFlow(preferences.getBoolean("guided_mix", false) && _guidedAudioId.value == GuidedMeditations.first.id)
-    val mixItUp = _mixItUp.asStateFlow()
     private val _guidedPauseSeconds = MutableStateFlow(if(preferences.contains("guided_pause_seconds"))
         preferences.getInt("guided_pause_seconds",0).let { seconds ->
             if(preferences.getBoolean("body_scan_pacing_v2",false)) GuidedPauses.normalize(_guidedAudioId.value,seconds)
@@ -158,7 +160,8 @@ class BreathStore(private val context: Context) {
             putString("meditation_presets", encodePresets(upgraded)); putBoolean("guided_presets_seeded", true); putBoolean("guided_catalog_v3", true)
             putInt("guided_pause_seconds",_guidedPauseSeconds.value); putBoolean("body_scan_pacing_v2",true)
         }
-        val bases = if(preferences.getBoolean("preset_working_v7", false)) upgraded else upgraded.withBasePresets()
+        val existing = if(preferences.getBoolean("preset_working_v7", false)) upgraded else upgraded.withBasePresets()
+        val bases = if(preferences.getBoolean("studio_presets_v1", false)) existing else existing.withStudioPresets()
         val selected = preferences.getString("editing_preset", null)?.takeIf { id -> bases.any { it.id == id } }
             ?: if(!preferences.getBoolean("preset_working_v7", false)) GuidedMeditations.basePresetId(_guidedAudioId.value) else null
         val working = if(preferences.getBoolean("preset_working_v7", false)) bases else
@@ -181,7 +184,6 @@ class BreathStore(private val context: Context) {
             val current = values.first { it.id == selected }.current
             _guidedAudioId.value = current.guidedAudioId
             _guidedPauseSeconds.value = current.guidedPauseSeconds ?: 0
-            _mixItUp.value = current.mixItUp
             _duration.value = current.minutes
             _intervalSeconds.value = current.intervalSeconds
             _chimes.value = current.cues
@@ -189,10 +191,12 @@ class BreathStore(private val context: Context) {
         preferences.edit {
             if(selectedUpgrade) {
                 putString("guided_audio",_guidedAudioId.value); putInt("guided_pause_seconds",_guidedPauseSeconds.value)
-                putBoolean("guided_mix",_mixItUp.value); putInt("minutes",_duration.value); putInt("interval_seconds",_intervalSeconds.value)
+                putInt("minutes",_duration.value); putInt("interval_seconds",_intervalSeconds.value)
             }
             putBoolean("glen_breath_default_v1", true); putBoolean("glen_body_default_v1", true)
             putString("meditation_presets", encodePresets(values)); putString("editing_preset", selected)
+            remove("guided_mix")
+            putBoolean("studio_presets_v1", true)
             putBoolean("preset_working_v7", true)
         }
         values
@@ -214,7 +218,7 @@ class BreathStore(private val context: Context) {
     val editingPreset = _editingPreset.asStateFlow()
     var presetRevision = preferences.getLong("preset_revision", 0)
         private set
-    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value, _mixItUp.value, _guidedPauseSeconds.value).normalized()
+    fun currentConfiguration() = MeditationConfiguration(_duration.value, _intervalSeconds.value, _chimes.value, _guidedAudioId.value, _guidedPauseSeconds.value).normalized()
     fun guidedPauseSeconds(value: Int): Boolean {
         val id = _guidedAudioId.value ?: return false
         if(!_timer.value.configurationEditable) return false
@@ -224,15 +228,6 @@ class BreathStore(private val context: Context) {
         val ready = readySession()
         preferences.edit { putInt("guided_pause_seconds",extra); remove("guided_extra_ms"); rememberPresetEdits(this); writeSession(ready,this) }
         _timer.value = ready
-        return true
-    }
-    fun mixItUp(value: Boolean): Boolean {
-        if(_guidedAudioId.value != GuidedMeditations.first.id || !_timer.value.configurationEditable) return false
-        if(value==_mixItUp.value) return true
-        _mixItUp.value = value
-        val ready=readySession()
-        preferences.edit { putBoolean("guided_mix", value); rememberPresetEdits(this); writeSession(ready,this) }
-        _timer.value=ready
         return true
     }
     fun guidedVoice(voice: GuidedVoice): Boolean {
@@ -325,7 +320,6 @@ class BreathStore(private val context: Context) {
         preferences.edit {
             putInt("minutes", value.minutes); putInt("interval_seconds", value.intervalSeconds)
             putString("guided_audio", value.guidedAudioId)
-            putBoolean("guided_mix", value.mixItUp)
             value.guidedPauseSeconds?.let { putInt("guided_pause_seconds",it) } ?: remove("guided_pause_seconds")
             remove("guided_extra_ms")
             value.cues.forEach { (event, cue) ->
@@ -340,7 +334,6 @@ class BreathStore(private val context: Context) {
         _presets.value = next
         _duration.value = value.minutes; _intervalSeconds.value = value.intervalSeconds; _chimes.value = value.cues
         _guidedAudioId.value = value.guidedAudioId
-        _mixItUp.value = value.mixItUp
         _guidedPauseSeconds.value = value.guidedPauseSeconds ?: 0
         _editingPreset.value = id; _timer.value = ready
         return true
@@ -543,6 +536,42 @@ class BreathStore(private val context: Context) {
         runCatching { LocalDate.parse(key.removePrefix("history:")) to decodeDay(value as String) }.getOrNull()
     }.toMap())
     val history = _history.asStateFlow()
+    private val _meditationStreakGap = MutableStateFlow(preferences.getInt("meditation_streak_gap", DEFAULT_MEDITATION_STREAK_GAP)
+        .coerceIn(1, MAX_MEDITATION_STREAK_GAP))
+    val meditationStreakGap = _meditationStreakGap.asStateFlow()
+    private val _meditationRegistrationUndo = MutableStateFlow(runCatching {
+        LocalDate.parse(preferences.getString("meditation_registration_undo", null))
+    }.getOrNull()?.takeIf { (_history.value[it]?.registeredSessions ?: 0) > 0 })
+    val meditationRegistrationUndo = _meditationRegistrationUndo.asStateFlow()
+
+    fun meditationStreakGap(days: Int) {
+        val next = days.coerceIn(1, MAX_MEDITATION_STREAK_GAP)
+        preferences.edit { putInt("meditation_streak_gap", next) }
+        _meditationStreakGap.value = next
+    }
+
+    /** One daily completion, with no invented duration or individual-session timestamp. */
+    fun registerMeditation(day: LocalDate): Boolean {
+        if (day > LocalDate.now()) return false
+        editDay(day, persist = false) { it.registerMeditation() }
+        preferences.edit {
+            writeSession(_timer.value, this)
+            putString("meditation_registration_undo", day.toString())
+        }
+        _meditationRegistrationUndo.value = day
+        if (day == LocalDate.now()) ReminderNotifications.clearDelivered(context)
+        return true
+    }
+
+    fun undoMeditationRegistration() {
+        val day = _meditationRegistrationUndo.value ?: return
+        editDay(day, persist = false) { it.undoRegisteredMeditation() }
+        preferences.edit {
+            writeSession(_timer.value, this)
+            remove("meditation_registration_undo")
+        }
+        _meditationRegistrationUndo.value = null
+    }
     private val dirtyDays = mutableSetOf<LocalDate>()
     private var lastCheckpoint = SystemClock.elapsedRealtime()
     init {
@@ -654,7 +683,6 @@ class BreathStore(private val context: Context) {
         if(!_timer.value.configurationEditable || _guidedAudioId.value != null) return
         if(_guidedAudioId.value==null && _duration.value==value.coerceIn(1,180)) return
         _guidedAudioId.value = null
-        _mixItUp.value = false
         _guidedPauseSeconds.value = 0
         preferences.edit { remove("guided_audio"); remove("guided_extra_ms"); remove("guided_pause_seconds"); remove("guided_mix") }
         val nextInterval=resizeChime(_intervalSeconds.value,_duration.value,value)
@@ -713,6 +741,8 @@ class BreathStore(private val context: Context) {
         val total = preferences.getLong("total",600_000)
         val fixedDuration = GuidedMeditations.find(audio)?.durationMs ?: 600_000L
         val oldRecording = audio != null && (total != fixedDuration || plan != null) && !GuidedPlan.validFor(plan,audio,total)
+        if ((oldRecording || plan == null) && (plan?.startsWith("studio-") == true ||
+                GuidedMeditations.additions.any { it.id == audio })) return readySession()
         if(oldRecording) return TimerSession(durationMs = fixedDuration, guidedAudioId = audio,
             status = if(status in setOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) TimerStatus.PAUSED else TimerStatus.IDLE)
         return TimerSession(preferences.getLong("total", 600_000), preferences.getLong("remaining", 600_000),
@@ -724,9 +754,10 @@ class BreathStore(private val context: Context) {
 
 private fun decodeDay(encoded: String): DayRecord = JSONObject(encoded).let {
     DayRecord(it.optLong("meditation"),it.optInt("sessions"),it.optBoolean("tracked"),it.optBoolean("exceeded"),
-        it.optInt("opens"),if (it.has("usage")) it.getLong("usage") else null)
+        it.optInt("opens"),if (it.has("usage")) it.getLong("usage") else null, it.optInt("registered_sessions").coerceAtLeast(0))
 }
 private fun encodeDay(day: DayRecord) = JSONObject().apply {
     put("meditation",day.meditationMs); put("sessions",day.sessions); put("tracked",day.blockingTracked)
+    put("registered_sessions",day.registeredSessions)
     put("exceeded",day.limitExceeded); put("opens",day.opens); day.appUsageMs?.let { put("usage",it) }
 }.toString()

@@ -22,8 +22,8 @@ object ReminderNotifications {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Meditation reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Optional reminders after days without a completed meditation"
+            NotificationChannel(CHANNEL, uiText("Meditation reminders", "Meditationspåminnelser"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = uiText("Optional reminders after days without a completed meditation", "Valfria påminnelser efter dagar utan slutförd meditation")
             })
     }
 
@@ -88,7 +88,7 @@ object ReminderNotifications {
         val zone = ZoneId.systemDefault()
         val today = now.atZone(zone).toLocalDate()
         if (expected == 0L || expected != store.preferences.getLong(NEXT_ALARM, 0) || now.toEpochMilli() < expected) return
-        val last = store.history.value.filter { it.value.sessions > 0 }.keys.maxOrNull()
+        val last = store.history.value.filter { it.key <= today && it.value.completedSessions > 0 }.keys.maxOrNull()
         val since = store.reminderSince
         val due = store.reminders.value.filter { rule ->
             val at = store.preferences.getLong("reminder_next:${rule.id}", 0)

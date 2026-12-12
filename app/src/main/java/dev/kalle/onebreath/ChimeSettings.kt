@@ -1,10 +1,12 @@
 package dev.kalle.onebreath
 
-enum class ChimeEvent(val key: String, val label: String) {
-    START("start", "Start"), INTERVAL("interval", "Interval"), END("end", "End")
+enum class ChimeEvent(val key: String, private val labelEn: String) {
+    START("start", "Start"), INTERVAL("interval", "Interval"), END("end", "End");
+
+    val label: String get() = enumText(labelEn)
 }
 
-enum class ChimeSound(val key: String, val label: String) {
+enum class ChimeSound(val key: String, private val labelEn: String) {
     OFF("off", "Off"), CHIME("chime", "Chime"), DOUBLE("double", "Double"),
     GONG("gong", "Gong"), BOWL("bowl", "Bowl"), WOOD("wood", "Wood"),
     TEMPLE("temple", "Temple"), SINGING_BOWL("singing_bowl", "Singing bowl"), SHIMMER("shimmer", "Shimmer"),
@@ -15,10 +17,12 @@ enum class ChimeSound(val key: String, val label: String) {
     ROSEWOOD("wood_a", "Rosewood bar"), WOODEN_FISH("wood_b", "Wooden fish"),
     ZEN_RIN("temple_a", "Zen rin"), TEMPLE_BELL("temple_b", "Temple bell"),
     TIBETAN_BOWL("singing_bowl_a", "Tibetan bowl"), LOW_CRYSTAL_BOWL("singing_bowl_b", "Crystal bowl, low"),
-    OPEN_FIFTHS("shimmer_a", "Open fifths"), WIND_CHIMES("shimmer_b", "Wind-chime sparkle")
+    OPEN_FIFTHS("shimmer_a", "Open fifths"), WIND_CHIMES("shimmer_b", "Wind-chime sparkle");
+
+    val label: String get() = enumText(labelEn)
 }
 
-enum class ChimeVibration(val key: String, val label: String, val timings: List<Long>, val amplitudes: List<Int>) {
+enum class ChimeVibration(val key: String, private val labelEn: String, val timings: List<Long>, val amplitudes: List<Int>) {
     OFF("off", "Off", emptyList(), emptyList()),
     SINGLE("single", "Single", listOf(0, 220), listOf(0, 150)),
     DOUBLE("double", "Double", listOf(0, 160, 180, 160), listOf(0, 150, 0, 150)),
@@ -26,6 +30,8 @@ enum class ChimeVibration(val key: String, val label: String, val timings: List<
     WAVE("wave", "Wave", listOf(0, 180, 240, 300, 300, 240, 180), listOf(0, 45, 90, 150, 110, 65, 30));
 
     val durationMs: Long get() = timings.sum()
+
+    val label: String get() = enumText(labelEn)
 }
 
 data class ChimeStep(val sound: ChimeSound = ChimeSound.OFF, val vibration: ChimeVibration = ChimeVibration.OFF) {
@@ -35,7 +41,7 @@ data class ChimeStep(val sound: ChimeSound = ChimeSound.OFF, val vibration: Chim
         vibration == ChimeVibration.OFF -> sound.label
         else -> "${sound.label} · ${vibration.label}"
     }
-    val description get() = if(sound == ChimeSound.OFF) "${vibration.label} vibration" else label
+    val description get() = if(sound == ChimeSound.OFF) (if (AppLanguage.swedish) "Vibration: ${vibration.label}" else "${vibration.label} vibration") else label
     val key get() = "${sound.key}:${vibration.key}"
 }
 

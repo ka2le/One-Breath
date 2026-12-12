@@ -26,7 +26,7 @@ class TimerSessionTest {
         assertNull(timer.guidedAudioId)
         assertEquals(600_000L,timer.durationMs)
         val breath=paused.reconfigured(guidedConfiguration())!!
-        assertEquals(GuidedMeditations.first.id,breath.guidedAudioId)
+        assertEquals(GuidedMeditations.defaultBreath.id,breath.guidedAudioId)
         assertEquals(TimerStatus.IDLE,breath.status)
         val running=paused.start(1000)
         assertFalse(running.configurationEditable)

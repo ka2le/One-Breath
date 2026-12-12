@@ -6,7 +6,6 @@ data class MeditationConfiguration(
     val intervalSeconds: Int,
     val cues: Map<ChimeEvent, ChimeCue>,
     val guidedAudioId: String? = null,
-    val mixItUp: Boolean = false,
     val guidedPauseSeconds: Int? = null
 ) {
     val durationMs: Long get() = GuidedMeditations.find(guidedAudioId)?.let {
@@ -21,7 +20,7 @@ data class MeditationConfiguration(
                 if(recording != null && event == ChimeEvent.INTERVAL) ChimeCue(ChimeSound.OFF)
                 else if(recording != null) ChimeCue(ChimeSound.DOUBLE)
                 else ChimeCue((cues[event] ?: defaultCue(event)).entries.filterNot { it.silent }.toList())
-            }, recording?.id, mixItUp && recording?.id == GuidedMeditations.first.id, pause)
+            }, recording?.id, pause)
     }
 }
 
@@ -33,7 +32,7 @@ data class MeditationPreset(
     val current: MeditationConfiguration = configuration
 ) {
     /** Historical starter identity for migrations only; it confers no protection or type. */
-    val isStarter get() = id in setOf("default-timer", "guided-meditation", "body-scan")
+    val isStarter get() = id in setOf("default-timer", "guided-meditation", "body-scan") || GuidedMeditations.additions.any { it.id == id }
     val changed get() = current != configuration
     fun edited(value: MeditationConfiguration) = copy(current = value.normalized())
     fun saved() = copy(configuration = current.normalized())
@@ -50,6 +49,11 @@ fun List<MeditationPreset>.withBasePresets(): List<MeditationPreset> {
     ).forEach { base -> if(result.none { it.id == base.id }) result = result + base }
     return result
 }
+
+/** One-time expansion also applies to existing libraries with deleted or renamed starters. */
+fun List<MeditationPreset>.withStudioPresets(): List<MeditationPreset> =
+    this + GuidedMeditations.additions.filter { recording -> none { it.id == recording.id } }
+        .map { MeditationPreset(it.id, it.title, guidedConfiguration(it).normalized()) }
 
 /** Only the latest deletion is recoverable; it contains no live editor/session state. */
 data class PresetDeletion(val preset: MeditationPreset, val index: Int) {

@@ -22,7 +22,7 @@ internal object GuidedWav {
         val output = File(directory, "$hash.wav")
         val expectedBytes = 44L + timeline.frames * 2
         if(output.isFile && output.length() == expectedBytes) return output
-        check(android.os.StatFs(directory.absolutePath).availableBytes >= expectedBytes + 4_194_304) { "Insufficient space for guided audio" }
+        check(android.os.StatFs(directory.absolutePath).availableBytes >= expectedBytes + 4_194_304) { uiText("Insufficient space for guided audio", "Det finns inte tillräckligt med utrymme för guidat ljud") }
         val temporary = File(directory, "$hash.partial")
         try {
             RandomAccessFile(temporary, "rw").use { wav ->

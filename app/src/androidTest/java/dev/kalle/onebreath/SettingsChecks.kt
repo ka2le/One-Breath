@@ -30,6 +30,10 @@ class SettingsChecks(private val runner: Instrumentation) {
         }
         error("Timed out: $name")
     }
+    private fun checkVisible(name: String, label: String) {
+        waitFor(name) { node(label) != null }
+        check(name) { node(label) != null }
+    }
     private fun find(root: AccessibilityNodeInfo?, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         if (root == null) return null
         if (root.isVisibleToUser && predicate(root)) return root
@@ -84,7 +88,9 @@ class SettingsChecks(private val runner: Instrumentation) {
         bitmap.recycle()
     }
     private fun wheel(label: String, value: Int) {
-        var item = find(node(label)) { it.text?.toString() == value.toString() } ?: error("$value in $label")
+        fun target() = find(node(label)) { it.text?.toString() == value.toString() }
+        waitFor("$value in $label") { target() != null }
+        var item = requireNotNull(target())
         while (!item.isClickable) item = item.parent ?: error("No wheel action")
         require(item.performAction(AccessibilityNodeInfo.ACTION_CLICK)); Thread.sleep(500)
     }
@@ -125,15 +131,40 @@ class SettingsChecks(private val runner: Instrumentation) {
             restored.mode(app.packageName) == BlockingMode.USAGE_LIMITS && restored.usage(app.packageName).allowed == 5 &&
                 restored.unlockMinutes.value[app.packageName] == 1 && restored.repeatMax(app.packageName) == 4 && restored.repeatMinutes(app.packageName) == 60
         }
-        tap("Settings"); tap("Reminders"); tap("Add reminder")
+        tap("Settings")
+        tap("How it works"); back()
+        checkVisible("Back from help returns to Settings", "Preview Block")
+        tap("Background settings"); tap("Back to settings")
+        tap("Preview Block"); waitFor("preview ready") { node("Not now") != null }; back()
+        checkVisible("preview returns to Settings", "Reminders")
+        if (!context.hasUsageAccess() || !android.provider.Settings.canDrawOverlays(context)) {
+            tap("Blocking")
+            waitFor("access from settings") { node("Back to settings") != null }
+            back()
+            waitFor("access returns to Settings") { node("Reminders") != null }
+            check("Back from access leaves Blocking off") { !BreathStore(context).enabled.value && node("Reminders") != null }
+        }
+        tap("Reminders"); tap("Add reminder")
         check("Add creates a saved reminder") { store.reminders.value.size == 1 }
         wheel("Reminder days wheel", 1); wheel("Reminder hours wheel", 21)
         check("reminder wheels save while editor stays open") { BreathStore(context).reminders.value.single().let { it.days == 1 && it.hour == 21 } && node("Reminder days wheel") != null }
         tap("Back to reminders")
-        check("reminder editor Back retains changes") { node("21:00") != null }
-        tap("Edit reminder, 1 days, Every day, 21:00"); wheel("Reminder minutes wheel", 1)
+        checkVisible("reminder editor Back retains changes", "21:00")
+        tap("Edit reminder, 1 day, Every day, 21:00"); wheel("Reminder minutes wheel", 1)
         back()
-        check("sheet Back retains reminder edits") { BreathStore(context).reminders.value.single().minute == 1 }
+        checkVisible("system Back from editor shows saved time", "21:01")
+        tap("Edit reminder, 1 day, Every day, 21:01")
+        tap("About reminders"); back()
+        checkVisible("help returns to the editor", "Reminder minutes wheel")
+        back()
+        if (!ReminderNotifications.allowed(context)) {
+            tap("Enable notifications"); back()
+            checkVisible("permission setup returns to the list", "21:01")
+        }
+        back()
+        checkVisible("reminders return to Settings", "Preview Block")
+        back()
+        check("Back through Settings retains reminder edits") { BreathStore(context).reminders.value.single().minute == 1 }
         waitFor("Block all available after dismissal") {node("Block all")!=null}
         tap("Block all")
         wheel("Block all minutes wheel", store.blockAllMinutes + 1)

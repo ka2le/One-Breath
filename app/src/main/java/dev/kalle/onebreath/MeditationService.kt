@@ -55,7 +55,7 @@ class MeditationService : Service() {
     override fun onCreate() {
         super.onCreate()
         active = this
-        channel = createServiceChannel(CHANNEL, "Meditation timer")
+        channel = createServiceChannel(CHANNEL, uiText("Meditation timer", "Meditationstimer"))
         if(Build.VERSION.SDK_INT >= 33) registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED)
         else registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
     }
@@ -168,11 +168,11 @@ class MeditationService : Service() {
             Intent(this, MeditationService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_breath)
             .setContentTitle(timeLabel(store.timer.value.remainingMs))
-            .setContentText(GuidedMeditations.find(store.timer.value.guidedAudioId)?.title ?: "Meditation")
+            .setContentText(GuidedMeditations.find(store.timer.value.guidedAudioId)?.let { enumText(it.title) } ?: "Meditation")
             .setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(if(Build.VERSION.SDK_INT >= 31) Notification.CATEGORY_STOPWATCH else Notification.CATEGORY_ALARM)
-            .addAction(Notification.Action.Builder(null, "Pause", action(PAUSE, 1)).build())
-            .addAction(Notification.Action.Builder(null, "Stop", action(STOP, 2)).build()).build()
+            .addAction(Notification.Action.Builder(null, uiText("Pause", "Paus"), action(PAUSE, 1)).build())
+            .addAction(Notification.Action.Builder(null, uiText("Stop", "Stoppa"), action(STOP, 2)).build()).build()
     }
     private fun chime(event: ChimeEvent) = feedback.play(store.nextChime(event))
     private fun finishSession() {

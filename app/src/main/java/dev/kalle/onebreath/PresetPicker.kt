@@ -46,7 +46,7 @@ fun PresetMenu(store: BreathStore, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun commitName() {
-        editing?.let { store.renamePreset(it, draft) }
+        editing?.let { id -> if (presets.find { it.id == id }?.displayName != draft) store.renamePreset(id, draft) }
         editing = null
         focus.clearFocus(); keyboard?.hide()
     }
@@ -54,10 +54,10 @@ fun PresetMenu(store: BreathStore, modifier: Modifier = Modifier) {
     Box(modifier) {
         TextButton(onClick = { if(expanded) dismiss() else expanded = true }, modifier = Modifier.heightIn(min = 48.dp)
             .semantics {
-                contentDescription = "Meditation presets, ${current?.name ?: "NEW MEDITATION"}"
-                stateDescription = if(expanded) "Expanded" else "Collapsed"
+                contentDescription = (if (AppLanguage.swedish) "Meditationsförval, ${current?.displayName ?: "NY MEDITATION"}" else "Meditation presets, ${current?.displayName ?: "NEW MEDITATION"}")
+                stateDescription = if(expanded) uiText("Expanded", "Utfälld") else uiText("Collapsed", "Hopfälld")
             }) {
-            Text(current?.name ?: "NEW MEDITATION", Modifier.weight(1f, fill = false), color = Sage, fontSize = 16.sp, maxLines = 2,
+            Text(current?.displayName ?: uiText("NEW MEDITATION", "NY MEDITATION"), Modifier.weight(1f, fill = false), color = Sage, fontSize = 16.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
             BreathIcon(Mark.DOWN, modifier = Modifier.size(18.dp))
@@ -66,9 +66,9 @@ fun PresetMenu(store: BreathStore, modifier: Modifier = Modifier) {
             modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).heightIn(max = menuHeight),
             containerColor = Panel, shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                PresetAction(Mark.LOAD, "Reset ${current?.name.orEmpty()} to saved setup", enabled = current != null) { commitName(); store.resetPreset() }
-                PresetAction(Mark.SAVE, "Save current setup for ${current?.name ?: "NEW MEDITATION"}") { commitName(); store.savePreset() }
-                PresetAction(Mark.ADD, "New meditation from current setup") { commitName(); store.newPreset(); expanded = false }
+                PresetAction(Mark.LOAD, (if (AppLanguage.swedish) "Återställ ${current?.displayName.orEmpty()} till sparade inställningar" else "Reset ${current?.displayName.orEmpty()} to saved setup"), enabled = current != null) { commitName(); store.resetPreset() }
+                PresetAction(Mark.SAVE, (if (AppLanguage.swedish) "Spara inställningarna för ${current?.displayName ?: "NY MEDITATION"}" else "Save current setup for ${current?.displayName ?: "NEW MEDITATION"}")) { commitName(); store.savePreset() }
+                PresetAction(Mark.ADD, uiText("New meditation from current setup", "Ny meditation med nuvarande inställningar")) { commitName(); store.newPreset(); expanded = false }
             }
             presets.forEach { preset ->
                 key(preset.id) {
@@ -77,34 +77,34 @@ fun PresetMenu(store: BreathStore, modifier: Modifier = Modifier) {
                             commitName()
                             if(store.loadPreset(preset.id)) dismiss()
                         }.semantics {
-                            contentDescription = "Load preset ${preset.name}"
+                            contentDescription = (if (AppLanguage.swedish) "Ladda förvalet ${preset.displayName}" else "Load preset ${preset.displayName}")
                             this.selected = preset.id == selected
                         }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                                 if(editing == preset.id) {
-                                    PresetNameEditor(preset.id, preset.name, nameFocusRequest, draft, onChange = { draft = it },
-                                        onBlur = { value -> store.renamePreset(preset.id, value) }, onDone = ::commitName)
-                                } else Text(preset.name, color = if(preset.id == selected) Sage else Paper, fontSize = 16.sp,
+                                    PresetNameEditor(preset.id, preset.displayName, nameFocusRequest, draft, onChange = { draft = it },
+                                        onBlur = { value -> if (value != preset.displayName) store.renamePreset(preset.id, value) }, onDone = ::commitName)
+                                } else Text(preset.displayName, color = if(preset.id == selected) Sage else Paper, fontSize = 16.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(if(preset.current.guidedAudioId == null)
                                     "${preset.current.minutes} min · ${chimeLabel(preset.current.intervalSeconds)}"
                                     else "${MeditationType.of(preset.current).label} · ${timeLabel(preset.current.durationMs)}", color = Quiet, fontSize = 12.sp)
                             }
                             if(editing == preset.id) {
-                                PresetAction(Mark.DELETE, "Delete preset ${preset.name}", color = OverAllowance) { deleting = preset.id }
+                                PresetAction(Mark.DELETE, (if (AppLanguage.swedish) "Ta bort förvalet ${preset.displayName}" else "Delete preset ${preset.displayName}"), color = OverAllowance) { deleting = preset.id }
                             }
-                            PresetAction(Mark.EDIT, "Rename preset ${preset.name}", color = Quiet) {
+                            PresetAction(Mark.EDIT, (if (AppLanguage.swedish) "Byt namn på förvalet ${preset.displayName}" else "Rename preset ${preset.displayName}"), color = Quiet) {
                                 if(editing != preset.id) {
-                                    commitName(); draft = preset.name; editing = preset.id; deleting = null
+                                    commitName(); draft = preset.displayName; editing = preset.id; deleting = null
                                 }
                                 nameFocusRequest++
                             }
                         }
                         if(deleting == preset.id) {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Delete ${preset.name}?", Modifier.weight(1f), color = Paper, fontSize = 14.sp)
-                                TextButton(onClick = { deleting = null }) { Text("Keep") }
-                                TextButton(onClick = { commitName(); store.removePreset(preset.id); deleting = null }) { Text("Delete", color = OverAllowance) }
+                                Text((if (AppLanguage.swedish) "Ta bort ${preset.displayName}?" else "Delete ${preset.displayName}?"), Modifier.weight(1f), color = Paper, fontSize = 14.sp)
+                                TextButton(onClick = { deleting = null }) { Text(uiText("Keep", "Behåll")) }
+                                TextButton(onClick = { commitName(); store.removePreset(preset.id); deleting = null }) { Text(uiText("Delete", "Ta bort"), color = OverAllowance) }
                             }
                         }
                     }
@@ -112,11 +112,11 @@ fun PresetMenu(store: BreathStore, modifier: Modifier = Modifier) {
             }
             deletion?.let { removed ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Deleted ${removed.preset.name}", Modifier.weight(1f), fontSize = 12.sp, color = Quiet)
+                    Text((if (AppLanguage.swedish) "Tog bort ${removed.preset.displayName}" else "Deleted ${removed.preset.displayName}"), Modifier.weight(1f), fontSize = 12.sp, color = Quiet)
                     TextButton(onClick = { store.undoPresetDeletion() }, modifier = Modifier.semantics {
-                        contentDescription = "Undo deletion of ${removed.preset.name}"
-                    }) { Text("Undo") }
-                    IconAction(Mark.CLOSE, "Dismiss preset undo") { store.dismissPresetUndo() }
+                        contentDescription = (if (AppLanguage.swedish) "Ångra borttagningen av ${removed.preset.displayName}" else "Undo deletion of ${removed.preset.displayName}")
+                    }) { Text(uiText("Undo", "Ångra")) }
+                    IconAction(Mark.CLOSE, uiText("Dismiss preset undo", "Stäng alternativet att ångra")) { store.dismissPresetUndo() }
                 }
             }
         }
@@ -129,7 +129,7 @@ internal fun PresetAction(mark: Mark, description: String, color: Color = Sage, 
         tooltip = { PlainTooltip { Text(description) } }, state = rememberTooltipState()) {
         IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp).semantics {
             contentDescription = description
-            if(!enabled) stateDescription = "No saved preset selected"
+            if(!enabled) stateDescription = uiText("No saved preset selected", "Inget sparat förval valt")
         }) { BreathIcon(mark, color = if(enabled) color else Quiet.copy(alpha = .4f)) }
     }
 }
@@ -145,7 +145,7 @@ internal fun PresetNameEditor(id: String, name: String, focusRequest: Int, draft
             .onFocusChanged { state ->
                 if(hadFocus && !state.isFocused) onBlur(draft)
                 hadFocus = state.isFocused
-            }.semantics { contentDescription = "Meditation name" },
+            }.semantics { contentDescription = uiText("Meditation name", "Meditationens namn") },
         singleLine = true, textStyle = TextStyle(color = Paper, fontSize = 16.sp), cursorBrush = SolidColor(Sage),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) {

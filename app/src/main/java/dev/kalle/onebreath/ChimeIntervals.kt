@@ -21,7 +21,7 @@ fun resizeChime(seconds: Int,oldMinutes: Int,newMinutes: Int)=
     if(seconds==defaultChime(oldMinutes)) defaultChime(newMinutes) else snapChime(seconds,newMinutes)
 
 fun chimeLabel(seconds: Int): String = when {
-    seconds<=0 -> "Off"
+    seconds<=0 -> uiText("Off", "Av")
     seconds<60 -> "${seconds}s"
     seconds%60==0 -> "${seconds/60}m"
     else -> "${seconds/60}m ${seconds%60}s"

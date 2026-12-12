@@ -1,16 +1,22 @@
 package dev.kalle.onebreath
 
 /** Type belongs to a configuration, never to a preset ID or name. Existing JSON already encodes it. */
-enum class MeditationType(val label: String) {
-    CHIMES("Chimes"), BREATH("Guided Breath"), BODY_SCAN("Guided Body Scan");
+enum class MeditationType(private val labelEn: String, val defaultRecording: GuidedRecording? = null) {
+    CHIMES("Chimes"),
+    BREATH("Guided Breath", GuidedMeditations.defaultBreath),
+    BODY_SCAN("Guided Body Scan", GuidedMeditations.defaultBodyScan),
+    VISION("Guided Vision", GuidedMeditations.vision),
+    SOUND("Guided Sound", GuidedMeditations.sound),
+    TOGETHER("Guided Together", GuidedMeditations.together);
 
     companion object {
-        fun of(value: MeditationConfiguration) = when {
-            GuidedMeditations.isBreath(value.guidedAudioId) -> BREATH
-            GuidedMeditations.isBodyScan(value.guidedAudioId) -> BODY_SCAN
-            else -> CHIMES
+        fun of(value: MeditationConfiguration): MeditationType {
+            val id = GuidedVoice.GLEN.recordingFor(value.guidedAudioId)
+            return entries.first { it.defaultRecording?.id == id }
         }
     }
+
+    val label: String get() = enumText(labelEn)
 }
 
 /** Preserve the nearest total and a supported narrator when deliberately replacing a type. */
@@ -20,10 +26,8 @@ fun MeditationConfiguration.withType(type: MeditationType): MeditationConfigurat
         val minutes = ((durationMs + 30_000) / 60_000).toInt().coerceIn(1, 180)
         return initialTimerConfiguration().copy(minutes = minutes, intervalSeconds = defaultChime(minutes)).normalized()
     }
-    val recording = if(type == MeditationType.BREATH) GuidedMeditations.defaultBreath else GuidedMeditations.defaultBodyScan
-    val voice = if(guidedAudioId == null) GuidedVoice.GLEN else GuidedVoice.selected(this)
-    val supportedVoice = if(type == MeditationType.BODY_SCAN && voice == GuidedVoice.HENRY_MIXED) GuidedVoice.HENRY else voice
-    val target = supportedVoice.recordingFor(recording.id)!!
-    return guidedConfiguration(GuidedMeditations.find(target)!!).copy(mixItUp = supportedVoice.mixed,
+    val recording = requireNotNull(type.defaultRecording)
+    val target = GuidedVoice.selected(this).recordingFor(recording.id) ?: recording.id
+    return guidedConfiguration(requireNotNull(GuidedMeditations.find(target))).copy(
         guidedPauseSeconds = GuidedPauses.forDurationMs(target, durationMs)).normalized()
 }

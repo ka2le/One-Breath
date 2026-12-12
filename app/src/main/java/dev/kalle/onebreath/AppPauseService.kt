@@ -50,7 +50,7 @@ class AppPauseService : Service() {
         val keyboards = getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
         visits = UsageVisitTracker(keyboards)
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        channel = createServiceChannel(CHANNEL, "App pauses")
+        channel = createServiceChannel(CHANNEL, uiText("App pauses", "App-pauser"))
         scope.launch {
             combine(breathStore.selected, breathStore.enabled, breathStore.blockAll, breathStore.exceptions) { _, _, _, _ -> Unit }.collect {
                 val regular = breathStore.enabled.value && breathStore.selected.value.isNotEmpty()
@@ -73,12 +73,12 @@ class AppPauseService : Service() {
         val content = PendingIntent.getActivity(this, 10, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 11, Intent(this, AppPauseService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_breath)
-            .setContentTitle("App pauses on").setContentText("Tap to change apps or turn off")
+            .setContentTitle(uiText("App pauses on", "App-pauser är på")).setContentText(uiText("Tap to change apps or turn off", "Tryck för att ändra appar eller stänga av"))
             .setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, uiText("Stop", "Stoppa"), stop).build())
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         val notification = builder.build()
-        if (!tryForegroundServiceStart("App pauses", { _failure.value = it }) {
+        if (!tryForegroundServiceStart(uiText("App pauses", "App-pauser"), { _failure.value = it }) {
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(NOTIFICATION, notification)
         }) {
@@ -205,7 +205,7 @@ class AppPauseService : Service() {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or WindowManager.LayoutParams.FLAG_DIM_BEHIND,
             PixelFormat.OPAQUE).apply {
-            gravity = Gravity.FILL; title = "One Breath pause"; screenOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            gravity = Gravity.FILL; title = uiText("One Breath pause", "Paus med One Breath"); screenOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             dimAmount = 0f
             if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
             layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -244,7 +244,7 @@ class AppPauseService : Service() {
         /** Call from visible UI or the exempt boot/package-replaced system broadcasts. */
         fun reconcile(context: Context) {
             if (context.breathStore.monitoringNeeded() && context.pausePermissionsGranted())
-                tryForegroundServiceStart("App pauses", { _failure.value = it }) { context.startForegroundService(Intent(context, AppPauseService::class.java)) }
+                tryForegroundServiceStart(uiText("App pauses", "App-pauser"), { _failure.value = it }) { context.startForegroundService(Intent(context, AppPauseService::class.java)) }
             else {
                 _failure.value = null
                 context.stopService(Intent(context, AppPauseService::class.java))

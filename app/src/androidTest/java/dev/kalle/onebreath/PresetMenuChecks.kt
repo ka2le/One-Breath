@@ -166,10 +166,10 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         menu(); tap("Load preset Breath")
         check("running timer switches directly to ready guided setup") { store.guidedAudioId.value == "guided-meditation" && store.timer.value.status == TimerStatus.IDLE }
         check("switch records elapsed time without completion") { completionCount() == completions && store.history.value.values.sumOf { it.meditationMs } > 0 }
-        main { store.guidedPauseSeconds(20); store.mixItUp(true) }
+        main { store.guidedPauseSeconds(20) }
         menu(); tap("New meditation from current setup")
         val guidedCopy = store.presets.value.first { it.id == store.editingPreset.value }
-        check("guided duplicate preserves recording pause and mixing") { guidedCopy.current.guidedAudioId == "guided-meditation" && guidedCopy.current.guidedPauseSeconds == 20 && guidedCopy.current.mixItUp }
+        check("guided duplicate preserves recording and pause") { GuidedMeditations.isBreath(guidedCopy.current.guidedAudioId) && guidedCopy.current.guidedPauseSeconds == 20 }
         main { MeditationService.command(context, MeditationService.START) }
         waitFor("guided running") { store.timer.value.status == TimerStatus.RUNNING }
         menu(); tap("Load preset Body Scan")

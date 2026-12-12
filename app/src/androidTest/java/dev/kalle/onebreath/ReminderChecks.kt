@@ -146,7 +146,7 @@ class ReminderChecks(private val runner: Instrumentation) {
         val time = java.time.LocalTime.of(first.hour, first.minute).format(java.time.format.DateTimeFormatter.ofPattern(
             "HH:mm", java.util.Locale.getDefault()))
         check("reminder list uses 24-hour time") { node("20:00") != null && node("21:00") != null && node("8:00 PM") == null }
-        tap("Edit reminder, 1 days, Every day, $time")
+        tap("Edit reminder, 1 day, Every day, $time")
         wheel("Reminder days wheel", "2")
         tap("Back to reminders")
         check("back retains reminder edits") { store.reminders.value.first() == first.copy(days = 2) }

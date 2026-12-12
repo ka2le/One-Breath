@@ -10,8 +10,8 @@ android {
         applicationId = "dev.kalle.onebreath"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.2"
+        versionCode = 6
+        versionName = "0.3.3"
         testInstrumentationRunner = "dev.kalle.onebreath.BreathChecks"
     }
     buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("debug"); isDebuggable = false }

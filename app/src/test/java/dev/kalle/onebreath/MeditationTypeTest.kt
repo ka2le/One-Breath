@@ -20,10 +20,9 @@ class MeditationTypeTest {
         }
     }
     @Test fun guidedTypeChangesKeepNearestDurationAndSupportedVoice() {
-        val source = guidedConfiguration().copy(mixItUp = true, guidedPauseSeconds = 80).normalized()
+        val source = guidedConfiguration(GuidedMeditations.first).copy(guidedPauseSeconds = 80).normalized()
         val body = source.withType(MeditationType.BODY_SCAN)
         assertEquals(GuidedVoice.HENRY, GuidedVoice.selected(body))
-        assertFalse(body.mixItUp)
         assertTrue(abs(source.durationMs - body.durationMs) <= 15_000)
         val breath = body.withType(MeditationType.BREATH)
         assertEquals(GuidedVoice.HENRY, GuidedVoice.selected(breath))
@@ -32,7 +31,7 @@ class MeditationTypeTest {
         assertEquals(ChimeCue(ChimeSound.DOUBLE), body.cues[ChimeEvent.END])
     }
     @Test fun choosingSameTypePreservesEveryEditAndMixedVoice() {
-        val source = guidedConfiguration().copy(mixItUp = true, guidedPauseSeconds = 20).normalized()
+        val source = guidedConfiguration(GuidedMeditations.first).copy(guidedPauseSeconds = 20).normalized()
         assertEquals(source, source.withType(MeditationType.BREATH))
         val timer = initialTimerConfiguration().copy(minutes = 15, intervalSeconds = 120).normalized()
         assertEquals(timer, timer.withType(MeditationType.CHIMES))
@@ -42,7 +41,6 @@ class MeditationTypeTest {
         val timer = source.withType(MeditationType.CHIMES)
         assertNull(timer.guidedAudioId)
         assertNull(timer.guidedPauseSeconds)
-        assertFalse(timer.mixItUp)
         assertTrue(timer.minutes in 1..180)
         assertTrue(abs(timer.durationMs - source.durationMs) <= 30_000)
         assertEquals(initialTimerConfiguration().cues, timer.cues)

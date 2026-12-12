@@ -17,16 +17,42 @@ data class DayRecord(
     val blockingTracked: Boolean = false,
     val limitExceeded: Boolean = false,
     val opens: Int = 0,
-    val appUsageMs: Long? = null
+    val appUsageMs: Long? = null,
+    val registeredSessions: Int = 0
 ) {
     val withinLimits get() = blockingTracked && !limitExceeded
+    val completedSessions get() = sessions + registeredSessions
+
+    fun registerMeditation() = copy(registeredSessions = registeredSessions + 1)
+    fun undoRegisteredMeditation() = copy(registeredSessions = (registeredSessions - 1).coerceAtLeast(0))
 }
 
 data class Streak(val current: Int, val longest: Int)
 
+const val DEFAULT_MEDITATION_STREAK_GAP = 3
+const val MAX_MEDITATION_STREAK_GAP = 30
+
+/** Count actual meditation days, allowing up to [gapDays] calendar days between them. */
+fun meditationStreak(days: Set<LocalDate>, today: LocalDate, gapDays: Int = DEFAULT_MEDITATION_STREAK_GAP): Streak {
+    val gap = gapDays.coerceIn(1, MAX_MEDITATION_STREAK_GAP).toLong()
+    val eligible = days.filter { it <= today }.sorted()
+    var longest = 0
+    var run = 0
+    var previous: LocalDate? = null
+    for (day in eligible) {
+        run = if (previous != null && java.time.temporal.ChronoUnit.DAYS.between(previous, day) <= gap) run + 1 else 1
+        longest = maxOf(longest, run)
+        previous = day
+    }
+    val current = if (previous != null && java.time.temporal.ChronoUnit.DAYS.between(previous, today) <= gap) run else 0
+    return Streak(current, longest)
+}
+
 /** Display status is separate from completed-day scoring: today cannot earn a day yet. */
-enum class LimitDayStatus(val label: String) {
-    NOT_TRACKED("Not tracked"), ON_TRACK("On track · today"), WITHIN_LIMITS("Within limits"), OVER_LIMIT("Over limit")
+enum class LimitDayStatus(private val labelEn: String) {
+    NOT_TRACKED("Not tracked"), ON_TRACK("On track · today"), WITHIN_LIMITS("Within limits"), OVER_LIMIT("Over limit");
+
+    val label: String get() = enumText(labelEn)
 }
 fun limitDayStatus(day: LocalDate, today: LocalDate, record: DayRecord?): LimitDayStatus = when {
     day > today || record?.blockingTracked != true -> LimitDayStatus.NOT_TRACKED

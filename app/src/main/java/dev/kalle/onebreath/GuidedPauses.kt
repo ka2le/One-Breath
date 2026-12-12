@@ -6,7 +6,11 @@ import kotlin.random.Random
 /** Whole seconds of practice silence between complete sections, including the original quiet time. */
 object GuidedPauses {
     const val MAX_SECONDS = 300
-    fun count(id: String?) = when(id) { GuidedMeditations.first.id, GuidedMeditations.glenBreath.id -> 8; GuidedMeditations.bodyScan.id -> BodyScanCatalog.sections.size-1; GuidedMeditations.glenBodyScan.id -> GlenBodyScanCatalog.sections.size-1; else -> 0 }
+    fun count(id: String?) = Studio[id]?.gaps ?: when(id) {
+        GuidedMeditations.first.id -> GuidedMixCatalog.sections.lastIndex
+        GuidedMeditations.bodyScan.id -> BodyScanCatalog.sections.lastIndex
+        else -> 0
+    }
     fun normalize(id: String?, seconds: Int) = if(count(id)==0) 0 else seconds.coerceIn(0,MAX_SECONDS)
     internal fun sections(id: String, legacy: Boolean = false) = when(id) {
         GuidedMeditations.first.id -> GuidedMixCatalog.sections
@@ -21,12 +25,14 @@ object GuidedPauses {
         GuidedMeditations.glenBodyScan.id -> GlenBodyScanCatalog.frames
         else -> if(legacy) LegacyBodyScanCatalog.frames else BodyScanCatalog.frames
     }
-    internal fun minimumFrames(id: String): Long = sections(id).sumOf { section ->
+    internal fun minimumFrames(id: String): Long = Studio[id]?.previewFrames(0) ?: sections(id).sumOf { section ->
         (listOf(section.openings.first())+section.shared).sumOf { lengths(id).getValue(it) } + section.pauses.sum()+section.quietAfter
     }
     internal fun milliseconds(frames: Long) = (frames*1000+GuidedMix.RATE-1)/GuidedMix.RATE
-    fun durationMs(id: String, seconds: Int) = milliseconds(minimumFrames(id)+normalize(id,seconds)*count(id)*GuidedMix.RATE.toLong())
-    fun forDurationMs(id: String, durationMs: Long): Int = normalize(id,
+    fun durationMs(id: String, seconds: Int) = milliseconds(
+        Studio[id]?.previewFrames(normalize(id,seconds))
+            ?: (minimumFrames(id)+normalize(id,seconds)*count(id)*GuidedMix.RATE.toLong()))
+    fun forDurationMs(id: String, durationMs: Long): Int = Studio[id]?.nearest(durationMs) ?: normalize(id,
         ((durationMs/1000.0*GuidedMix.RATE-minimumFrames(id))/(count(id)*GuidedMix.RATE.toDouble())).roundToInt())
     fun forMinutes(id: String, minutes: Int): Int = forDurationMs(id, minutes*60_000L)
     fun defaultSeconds(id: String) = forMinutes(id,if(GuidedMeditations.isBodyScan(id)) 14 else 10)
@@ -47,7 +53,8 @@ internal object GuidedPlan {
     fun choose(configuration: MeditationConfiguration, random: Random = Random.Default): String? {
         val value = configuration.normalized()
         val id = value.guidedAudioId ?: return null
-        val choices = if(value.mixItUp) GuidedMix.decode(GuidedMix.choose(random))
+        Studio[id]?.let { return it.choose(value.guidedPauseSeconds!!, random) }
+        val choices = if(id == GuidedMeditations.first.id) GuidedMix.decode(GuidedMix.choose(random))
             else GuidedPauses.sections(id).map { MixChoice(it.id,0) }
         val timeline = compose(id,choices,value.guidedPauseSeconds!!)
         val starts = starts(timeline,choices,id)
@@ -91,6 +98,10 @@ internal object GuidedPlan {
         if(plan.startsWith("breath-v3;")) return GuidedTimeline(GuidedMeditations.first.id,GuidedMix.FRAMES,
             GuidedMix.spans(plan).map { it.copy(clip="breath/${it.clip}") })
         val fields=plan.split(';')
+        if(fields.firstOrNull()=="studio-v1") {
+            require(fields.size == 4)
+            return requireNotNull(Studio[fields[1]]).resolve(fields[2].toInt(), fields[3])
+        }
         if(fields.firstOrNull()=="guided-space-v1") return legacy(fields)
         require(fields.size==5 && fields[0] in listOf(VERSION,"guided-pauses-v2"))
         val legacy=fields[0]=="guided-pauses-v2"

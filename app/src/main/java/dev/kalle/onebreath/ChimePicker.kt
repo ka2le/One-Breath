@@ -129,14 +129,14 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                         }.padding(bottom=8.dp), verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth().heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
                                 Text(section.label, color=Paper, fontSize=16.sp, modifier=Modifier.weight(1f))
-                                IconAction(Mark.ADD, "Add ${section.label} chime") {
+                                IconAction(Mark.ADD, (if (AppLanguage.swedish) "Lägg till signal för ${section.label}" else "Add ${section.label} chime")) {
                                     stopPreview(); onEventChange(section); view="sounds"
                                 }
                             }
                             val queue = cues.getValue(section).entries
                             if (queue.isEmpty()) Box(Modifier.fillMaxWidth().height(48.dp)
                                 .border(1.dp, if(drop?.event==section) Sage else Line, RoundedCornerShape(14.dp))
-                                .semantics { contentDescription="${section.label} sound Off" }, contentAlignment=Alignment.Center) {
+                                .semantics { contentDescription=(if (AppLanguage.swedish) "${section.label}, ljud av" else "${section.label} sound Off") }, contentAlignment=Alignment.Center) {
                                 BreathIcon(Mark.MUTE, color=Quiet)
                             }
                             queue.forEachIndexed { index, sound ->
@@ -149,16 +149,16 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                                     .background(Ink.copy(alpha=.4f), RoundedCornerShape(14.dp))
                                     .border(1.dp,Line,RoundedCornerShape(14.dp))
                                     .semantics {
-                                        contentDescription="${section.label} chime ${sound.description}, item ${index+1}"
+                                        contentDescription=(if (AppLanguage.swedish) "${section.label}, signal ${sound.description}, plats ${index+1}" else "${section.label} chime ${sound.description}, item ${index+1}")
                                         customActions = buildList {
-                                            if(index>0) add(CustomAccessibilityAction("Move earlier") { stopPreview(); onChange(cues.moveChime(section,index,section,index-1)); true })
-                                            if(index<queue.lastIndex) add(CustomAccessibilityAction("Move later") { stopPreview(); onChange(cues.moveChime(section,index,section,index+2)); true })
+                                            if(index>0) add(CustomAccessibilityAction(uiText("Move earlier", "Flytta upp")) { stopPreview(); onChange(cues.moveChime(section,index,section,index-1)); true })
+                                            if(index<queue.lastIndex) add(CustomAccessibilityAction(uiText("Move later", "Flytta ned")) { stopPreview(); onChange(cues.moveChime(section,index,section,index+2)); true })
                                             ChimeEvent.entries.filter { it!=section }.forEach { target ->
-                                                add(CustomAccessibilityAction("Move to ${target.label}") { stopPreview(); onChange(cues.moveChime(section,index,target,cues.getValue(target).entries.size)); onEventChange(target); true })
+                                                add(CustomAccessibilityAction((if (AppLanguage.swedish) "Flytta till ${target.label}" else "Move to ${target.label}")) { stopPreview(); onChange(cues.moveChime(section,index,target,cues.getValue(target).entries.size)); onEventChange(target); true })
                                             }
                                         }
                                     }, verticalAlignment=Alignment.CenterVertically) {
-                                    Box(Modifier.size(48.dp).semantics { contentDescription="Move ${section.label} ${sound.description} ${index+1}"; stateDescription=if(dragging==item) "Dragging" else "Drag to move" }
+                                    Box(Modifier.size(48.dp).semantics { contentDescription=(if (AppLanguage.swedish) "Flytta ${section.label} ${sound.description} ${index+1}" else "Move ${section.label} ${sound.description} ${index+1}"); stateDescription=if(dragging==item) uiText("Dragging", "Drar") else uiText("Drag to move", "Dra för att flytta") }
                                         .pointerInput(item) {
                                             detectDragGestures(onDragStart={ local ->
                                                 stopPreview()
@@ -180,10 +180,10 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                                     Text(sound.label, Modifier.weight(1f).padding(vertical=8.dp), fontSize=14.sp)
                                     val key="queue:${section.key}:$index"
                                     IconButton(onClick={onEventChange(section); preview(key,ChimeCue(sound))}, enabled=!running, modifier=Modifier.size(48.dp)
-                                        .semantics { contentDescription="${if(previewing==key) "Stop" else "Play"} ${section.label} ${sound.description} ${index+1}" }) {
+                                        .semantics { contentDescription="${if(previewing==key) uiText("Stop", "Stoppa") else uiText("Play", "Spela upp")} ${section.label} ${sound.description} ${index+1}" }) {
                                         BreathIcon(if(previewing==key) Mark.STOP else Mark.PLAY, color=if(running) Quiet.copy(alpha=.35f) else Quiet)
                                     }
-                                    IconAction(Mark.CLOSE,"Remove ${section.label} ${sound.description} ${index+1}") {
+                                    IconAction(Mark.CLOSE,(if (AppLanguage.swedish) "Ta bort ${section.label} ${sound.description} ${index+1}" else "Remove ${section.label} ${sound.description} ${index+1}")) {
                                         stopPreview(); onChange(cues+(section to cues.getValue(section).removeStep(index))); onEventChange(section)
                                     }
                                 }
@@ -196,12 +196,12 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                 }
             } else Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
-                    IconAction(Mark.BACK,"Back to chime list") { backToList() }
+                    IconAction(Mark.BACK,uiText("Back to chime list", "Tillbaka till signallistan")) { backToList() }
                     Text(event.label,Modifier.weight(1f),color=Quiet,fontSize=16.sp)
-                    IconButton(onClick={stopPreview(); view="sounds"}, modifier=Modifier.size(48.dp).semantics {contentDescription="Add sounds"; selected=view=="sounds"}) {
+                    IconButton(onClick={stopPreview(); view="sounds"}, modifier=Modifier.size(48.dp).semantics {contentDescription=uiText("Add sounds", "Lägg till ljud"); selected=view=="sounds"}) {
                         BreathIcon(Mark.BELL,color=if(view=="sounds") Sage else Quiet)
                     }
-                    IconButton(onClick={stopPreview(); view="vibrations"}, modifier=Modifier.size(48.dp).semantics {contentDescription="Add vibrations"; selected=view=="vibrations"}) {
+                    IconButton(onClick={stopPreview(); view="vibrations"}, modifier=Modifier.size(48.dp).semantics {contentDescription=uiText("Add vibrations", "Lägg till vibrationer"); selected=view=="vibrations"}) {
                         BreathIcon(Mark.VIBRATION,color=if(view=="vibrations") Sage else Quiet)
                     }
                 }
@@ -210,21 +210,21 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                         val choices=if(view=="sounds") ChimeSound.entries.filter {it!=ChimeSound.OFF}.map {ChimeStep(it)}
                             else ChimeVibration.entries.filter {it!=ChimeVibration.OFF}.map {ChimeStep(vibration=it)}
                         choices.forEach { step ->
-                            val type=if(step.sound==ChimeSound.OFF) "vibration" else "sound"
+                            val type=if(step.sound==ChimeSound.OFF) "vibration" else uiText("sound", "ljud")
                             val previewKey="option:${step.key}"
                             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(14.dp))
                                 .background(Ink.copy(alpha=.4f)).border(1.dp,Line,RoundedCornerShape(14.dp)), verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(1f).heightIn(min=48.dp).clickable {
                                     stopPreview(); reveal=QueueItem(event,cues.getValue(event).entries.size)
                                     onChange(cues+(event to cues.getValue(event).addStep(step))); view="queues"
-                                }.semantics { contentDescription="Add ${step.description} to ${event.label}" }.padding(horizontal=12.dp,vertical=8.dp),
+                                }.semantics { contentDescription=(if (AppLanguage.swedish) "Lägg till ${step.description} i ${event.label}" else "Add ${step.description} to ${event.label}") }.padding(horizontal=12.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     if(step.sound==ChimeSound.OFF) BreathIcon(Mark.VIBRATION,color=Quiet)
                                     Text(step.label,Modifier.weight(1f),fontSize=14.sp)
                                     BreathIcon(Mark.ADD,color=Quiet)
                                 }
                                 IconButton(onClick={preview(previewKey,ChimeCue(step))}, enabled=!running,
-                                    modifier=Modifier.size(48.dp).semantics { contentDescription="${if(previewing==previewKey) "Stop" else "Preview"} $type ${step.label}" }) {
+                                    modifier=Modifier.size(48.dp).semantics { contentDescription="${if(previewing==previewKey) uiText("Stop", "Stoppa") else uiText("Preview", "Förhandslyssna")} $type ${step.label}" }) {
                                     BreathIcon(if(previewing==previewKey) Mark.STOP else Mark.PLAY,color=if(running) Quiet.copy(alpha=.35f) else Quiet)
                                 }
                             }

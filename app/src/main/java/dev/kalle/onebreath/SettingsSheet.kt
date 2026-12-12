@@ -23,6 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+@Composable
+internal fun settingsInset() = with(LocalDensity.current) {
+    if (LocalWindowInfo.current.containerSize.width.toDp() < 360.dp) 16.dp else 24.dp
+}
+
 /** Scrolling content never drags its parent. Only the handle can move the sheet. */
 @Composable
 fun SettingsSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -56,7 +61,7 @@ fun SettingsSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope
                         else animate(dragOffset, 0f) { value, _ -> dragOffset = value }
                     })
                 .clickable(role = Role.Button, onClick = ::close)
-                .semantics { contentDescription = "Close settings sheet" }, contentAlignment = Alignment.Center) {
+                .semantics { contentDescription = uiText("Close settings sheet", "Stäng inställningspanelen") }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(32.dp).height(4.dp).background(Quiet, RoundedCornerShape(2.dp)))
             }
             content()

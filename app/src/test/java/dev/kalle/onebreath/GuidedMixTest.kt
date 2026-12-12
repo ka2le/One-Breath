@@ -39,10 +39,8 @@ class GuidedMixTest {
         assertEquals(plan, GuidedMix.encode(GuidedMix.decode(plan)))
         assertEquals(GuidedMix.spans(plan), GuidedMix.spans(plan))
     }
-    @Test fun mixingIsOnlyNormalizedForBreathAndCannotInventOtherRecordings() {
-        assertTrue(guidedConfiguration().copy(mixItUp=true).normalized().mixItUp)
-        assertFalse(guidedConfiguration(GuidedMeditations.bodyScan).copy(mixItUp=true).normalized().mixItUp)
-        assertFalse(initialTimerConfiguration().copy(mixItUp=true).normalized().mixItUp)
+    @Test fun timersHaveNoMixAndGuidedCuesRemainFixed() {
+        assertNull(GuidedPlan.choose(initialTimerConfiguration()))
         assertEquals(GuidedPauses.durationMs(GuidedMeditations.bodyScan.id,19), guidedConfiguration(GuidedMeditations.bodyScan).durationMs)
         val edited = guidedConfiguration().copy(cues = ChimeEvent.entries.associateWith { ChimeCue(ChimeSound.GONG) }).normalized()
         assertEquals(ChimeSound.DOUBLE, edited.cues.getValue(ChimeEvent.START).sound)

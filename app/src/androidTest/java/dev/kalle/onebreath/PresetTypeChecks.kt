@@ -66,6 +66,92 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         }))
         Thread.sleep(200)
     }
+    fun runStudio(): String {
+        require(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        // SHA-256 of each delivered full WAV, including authored pauses and exact sound placements.
+        val masters = listOf(
+            Triple("breath-glen-a", "a", "10bc20cc5f4e0469ceb59d91f4163d033db65a8db688a9b5ebe3d69ce44b67ef"),
+            Triple("breath-glen-a", "b", "5b5ba79cc0f2aa87171a3daeb221a78261f997961318b3fb8695f3b3253bff7a"),
+            Triple("body-scan-glen-a", "a", "f3a374fdd3ccd50a124fd1f6e32487e25fa9c2f9c1bf03b99beda980f7d5875a"),
+            Triple("body-scan-glen-a", "b", "ecc95e86a198e2d1e65def91236415bf2de72e3870b29015219d01536e8579f8"),
+            Triple("vision", "a", "82ade3c6df74863f2a06ce4ceae5aa18d8ff784f6efcb8302be669de52164a5c"),
+            Triple("vision", "b", "4c913ae78dbb839fe9c90f60eecfc4a6a8e4d342c4aacd0d5e304650463cd916"),
+            Triple("sound", "a", "cd0cae70fc9410ac1c4e8946828f34ea98a194eaf23e3288f232dfaedbb9474e"),
+            Triple("sound", "b", "5ccb2ccc4daa5ca6b2caf84075f48bfb3c7a574ee0c9331fd745934c7be57e28"),
+            Triple("together", "a", "4a1ed39146bb203027ef3bae44571ec06b473e29b74f69b871faa36ef0869174"),
+            Triple("together", "b", "3b33a0a0ed1b4cbe78e99c68bee2dc1653b5864357adcd50fc3079e693df7f36"),
+        )
+        for ((id, take, expected) in masters) {
+            val practice = Studio[id]!!
+            val plan = "studio-v1;" + id + ";" + practice.defaultSeconds + ";" + take.repeat(practice.gaps+1)
+            val file = kotlinx.coroutines.runBlocking { GuidedWav.create(context, plan) }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            require(actual == expected) { "Unexpected WAV for $id $take, $actual" }
+            check("$id $take matches studio master") { true }
+        }
+        runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        tap("Meditate")
+        check("six starter presets") { store.presets.value.map { it.name } ==
+            listOf("Default", "Breath", "Body Scan", "Vision", "Sound", "Together") }
+        menu()
+        screenshot("studio-presets")
+        tap("Load preset Breath")
+        openTime()
+        tap("Voice for Breath, Glen")
+        check("only two narrators") { node("Choose voice Henry") != null && node("Choose voice Henry Mixed") == null }
+        tap("Choose voice Henry")
+        tap("Meditation type, Guided Breath")
+        screenshot("studio-types")
+        tap("Choose type Guided Body Scan")
+        check("Henry still available for body") { node("Voice for Breath, Henry") != null }
+        tap("Meditation type, Guided Body Scan")
+        tap("Choose type Guided Sound")
+        check("Sound uses Glen with no redundant menu") { store.guidedAudioId.value == "sound" && node("Voice for Breath, Glen") == null }
+        tap("Close settings sheet")
+        menu()
+        tap("Reset Breath to saved setup")
+        tap("Load preset Sound")
+        openTime()
+        screenshot("studio-sound")
+        tap("Close settings sheet")
+        for (recording in listOf(GuidedMeditations.sound, GuidedMeditations.vision, GuidedMeditations.together,
+                GuidedMeditations.defaultBreath, GuidedMeditations.defaultBodyScan)) {
+            if (store.guidedAudioId.value != recording.id) {
+                menu()
+                tap("Load preset " + recording.title)
+            }
+            check(recording.title + " ready") { store.guidedAudioId.value == recording.id && store.currentConfiguration().durationMs == recording.durationMs }
+            tap("Start meditation")
+            check(recording.title + " media advances") {
+                val t = store.timer.value
+                t.status == TimerStatus.RUNNING && !t.waitingForAudio && t.remainingMs < t.durationMs - 400 &&
+                    t.durationMs == recording.durationMs && GuidedPlan.validFor(t.guidedMixPlan, recording.id, t.durationMs)
+            }
+            if (recording == GuidedMeditations.sound) {
+                val plan = store.timer.value.guidedMixPlan
+                tap("Pause meditation")
+                check("pause persists choices") { store.timer.value.status == TimerStatus.PAUSED && BreathStore(context).timer.value.guidedMixPlan == plan }
+                val time = store.timer.value.remainingMs
+                tap("Resume meditation")
+                check("same mix resumes") { store.timer.value.let { it.guidedMixPlan == plan && it.remainingMs < time - 400 } }
+            }
+            tap("Stop meditation")
+            waitFor("stop") { store.timer.value.status == TimerStatus.IDLE }
+        }
+        main { store.removePreset("sound") }
+        check("deleted studio preset stays deleted") { BreathStore(context).presets.value.none { it.id == "sound" } }
+        return "$passed studio checks passed"
+    }
+
     fun run(): String {
         require(Build.HARDWARE in setOf("ranchu", "goldfish"))
         runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -87,11 +173,11 @@ class PresetTypeChecks(private val runner: Instrumentation) {
                 store.presets.value.first { it.id == "default-timer" }.configuration == saved && store.timer.value.status == TimerStatus.IDLE
         }
         check("guided type swaps wheel and voice in same popup") { node("Guided pause seconds wheel") != null && node("Voice for Default, Glen") != null }
-        tap("Voice for Default, Glen"); tap("Choose voice Henry Mixed")
-        check("voice is a current setting independent of starter identity") { store.mixItUp.value && GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.HENRY_MIXED }
+        tap("Voice for Default, Glen"); tap("Choose voice Henry")
+        check("voice is a current setting independent of starter identity") { GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.HENRY }
         screenshot("preset-types-breath")
         tap("Meditation type, Guided Breath"); tap("Choose type Guided Body Scan")
-        check("body scan replaces mixed voice with supported Henry") { GuidedMeditations.isBodyScan(store.guidedAudioId.value) && !store.mixItUp.value && node("Voice for Default, Henry") != null }
+        check("body scan retains Henry") { GuidedMeditations.isBodyScan(store.guidedAudioId.value) && node("Voice for Default, Henry") != null }
         tap("Voice for Default, Henry")
         check("body scan does not offer mixed narration") { node("Choose voice Henry Mixed") == null }
         tap("Choose voice Glen"); screenshot("preset-types-body")

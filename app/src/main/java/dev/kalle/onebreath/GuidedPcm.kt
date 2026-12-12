@@ -12,7 +12,7 @@ internal object GuidedPcm {
     const val TAIL_FRAMES = GuidedMix.RATE * 80 / 1000
     // This connected phrase has only a 20ms non-speech boundary after "arms".
     fun tailFrames(clip: String) = when {
-        clip.startsWith("breath-glen-a/") || clip.startsWith("body-scan-glen-a/") -> 0 // Delivered Glen PCM is already processed; copy unchanged.
+        clip.startsWith("studio/") || clip.startsWith("breath-glen-a/") || clip.startsWith("body-scan-glen-a/") -> 0 // Delivered Glen PCM is already processed; copy unchanged.
         clip == "body-scan/paced-upper-arms" -> GuidedMix.RATE*20/1000
         else -> TAIL_FRAMES
     }

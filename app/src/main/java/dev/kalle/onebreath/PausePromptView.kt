@@ -44,8 +44,8 @@ private fun Canvas.drawGrass(paint: Paint, tones: IntArray, ox: Float, oy: Float
 }
 
 /** Native view keeps the overlay independent of any Activity/Compose lifecycle. */
-class PausePromptView(context: Context, private val pkg: String, private val onNotNow: () -> Unit, private val onOpen: () -> Unit,
-    private val blockAll: Boolean = false) : LinearLayout(context) {
+class PausePromptView(base: Context, private val pkg: String, private val onNotNow: () -> Unit, private val onOpen: () -> Unit,
+    private val blockAll: Boolean = false) : LinearLayout(base.interfaceContext()) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val grassPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val openAction = TextView(context)
@@ -88,7 +88,7 @@ class PausePromptView(context: Context, private val pkg: String, private val onN
                 minHeight = dp(40)
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        addView(NotNowButton(context, onNotNow, if (blockAll) resources.getString(R.string.block_all_keep) else "Not now"),
+        addView(NotNowButton(context, onNotNow, if (blockAll) resources.getString(R.string.block_all_keep) else uiText("Not now", "Inte nu")),
             LayoutParams(LayoutParams.MATCH_PARENT, dp(76)).apply { topMargin = dp(6) })
         addView(openAction.apply {
             setText(if (blockAll) R.string.block_all_remove else R.string.pause_open_app)
@@ -132,7 +132,7 @@ class PausePromptView(context: Context, private val pkg: String, private val onN
         }
         body.addView(progress, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         val question = readout(36f, SEED).apply {
-            contentDescription = "Question"
+            contentDescription = uiText("Question", "Fråga")
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.addView(question, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
@@ -144,15 +144,15 @@ class PausePromptView(context: Context, private val pkg: String, private val onN
         var input = ""
         fun updateAnswer() {
             answer.text = input.ifEmpty { "—" }
-            answer.contentDescription = "Answer: ${input.ifEmpty { "blank" }}"
+            answer.contentDescription = (if (AppLanguage.swedish) "Svar: ${input.ifEmpty { "tomt" }}" else "Answer: ${input.ifEmpty { "blank" }}")
         }
         fun refresh(wrong: Boolean = false) {
             progress.text = resources.getString(if (wrong) R.string.task_progress_retry else R.string.task_progress, session.consecutive, TaskUnlockSession.REQUIRED)
-            progress.contentDescription = "${session.consecutive} of ${TaskUnlockSession.REQUIRED} correct in a row" + if (wrong) ", Try again" else ""
+            progress.contentDescription = (if (AppLanguage.swedish) "${session.consecutive} av ${TaskUnlockSession.REQUIRED} rätt i rad" else "${session.consecutive} of ${TaskUnlockSession.REQUIRED} correct in a row") + if (wrong) uiText(", Try again", ", försök igen") else ""
             progress.setTextColor(if (wrong) OVER_ALLOWANCE else QUIET)
             question.text = resources.getString(R.string.task_question, session.question.prompt)
-            question.contentDescription = "Question: ${session.question.left} " +
-                (if (session.question.operation == ArithmeticOperation.MULTIPLY) "multiplied by" else "divided by") + " ${session.question.right}"
+            question.contentDescription = (if (AppLanguage.swedish) "Fråga: ${session.question.left} " else "Question: ${session.question.left} ") +
+                (if (session.question.operation == ArithmeticOperation.MULTIPLY) uiText("multiplied by", "gånger") else uiText("divided by", "delat med")) + " ${session.question.right}"
             updateAnswer()
         }
         fun key(label: String, description: String = label, action: () -> Unit) = TextView(context).apply {
@@ -167,7 +167,7 @@ class PausePromptView(context: Context, private val pkg: String, private val onN
         keys.forEach { labels ->
             val row = LinearLayout(context).apply { orientation = HORIZONTAL }
             labels.forEach { label ->
-                val description = when (label) { "⌫" -> "Delete digit"; "✓" -> "Submit answer"; else -> label }
+                val description = when (label) { "⌫" -> uiText("Delete digit", "Radera siffra"); "✓" -> uiText("Submit answer", "Skicka svar"); else -> label }
                 row.addView(key(label, description) {
                     when (label) {
                         "⌫" -> { input = input.dropLast(1); updateAnswer() }
@@ -227,7 +227,7 @@ class PausePromptView(context: Context, private val pkg: String, private val onN
         if (shownUsage == usage && shownMinutes == repeatMinutes) return
         shownUsage = usage
         shownMinutes = repeatMinutes
-        today.text = if (repeatMinutes != null) "${repeatMinutes}min: ${usage.counter}"
+        today.text = if (repeatMinutes != null) (if (AppLanguage.swedish) "${repeatMinutes} min: ${usage.counter}" else "${repeatMinutes}min: ${usage.counter}")
             else resources.getString(R.string.pause_today_count, usage.opens, usage.allowed)
         val maximum = if (repeatMinutes != null) usage.exceeded else usage.reached
         openAction.setTextColor(if (maximum) OVER_ALLOWANCE else SAGE)
@@ -255,7 +255,7 @@ private object ButtonRole : View.AccessibilityDelegate() {
 }
 
 /** The main answer: a full-width sage pill with tufts of grass growing in from both ends. */
-private class NotNowButton(context: Context, onClick: () -> Unit, private val label: String = "Not now") : View(context) {
+private class NotNowButton(context: Context, onClick: () -> Unit, private val label: String = uiText("Not now", "Inte nu")) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = INK; textAlign = Paint.Align.CENTER; textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 20f, resources.displayMetrics)
