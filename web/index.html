@@ -19,19 +19,19 @@
     <main id="app">
       <nav class="top">
         <button
-          id="presets"
+          id="presets" aria-haspopup="dialog" aria-controls="sheet"
           class="preset-anchor"
           aria-label="Meditation presets"
           data-tip="Presets"
-        ></button
-        ><button
+        ></button>
+        <button id="history-info" class="icon" hidden></button>
+        <button
           id="settings"
           class="icon"
           aria-label="Settings"
           data-tip="Settings"
         ></button>
       </nav>
-      <div id="practice-name"></div>
       <section class="practice">
         <div class="face">
           <canvas
@@ -69,10 +69,7 @@
       </section>
       <p id="status" role="status" hidden></p>
       <section class="controls">
-        <button id="pause-value" hidden></button
-        ><label id="mix-row" hidden
-          ><input id="mix" type="checkbox" />Mix it up</label
-        >
+        <button id="pause-value" hidden></button>
         <div id="quick" class="quick"></div>
         <div id="interval-row">
           <button
@@ -87,6 +84,14 @@
           /></label>
         </div>
       </section>
+      <section id="journal" hidden></section>
+      <footer>
+        <canvas aria-hidden="true" id="grass"></canvas>
+        <nav class="tabs">
+          <button id="history-tab"></button>
+          <button id="meditate-tab"></button>
+        </nav>
+      </footer>
     </main>
     <dialog id="sheet">
       <button class="sheet-handle" aria-label="Close settings sheet">

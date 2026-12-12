@@ -26,7 +26,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: |
           mkdir _site
-          cp web/index.html web/style.css web/app.js web/model.js web/audio.js web/catalog.js web/icon.svg _site/
+          cp web/index.html web/style.css web/app.js web/model.js web/audio.js web/catalog.js web/studio.js web/journal.js web/language.js web/grass.js web/sw.js web/icon.svg _site/
           cp -r web/audio _site/audio
           cp -r web/fonts _site/fonts
           touch _site/.nojekyll

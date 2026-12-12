@@ -54,6 +54,8 @@ export async function assemble(plan) {
       data: pcm(await fetchFile(s.clip + ".wav")),
     })),
   );
+  // Keep the decoded cues, but release source WAVs once the Blob owns its PCM.
+  for (const s of clips) urls.delete(s.clip + ".wav");
   const parts = [wavHeader(plan.frames * 2)];
   let cursor = 0;
   for (const s of clips) {
@@ -84,6 +86,7 @@ export class Playback {
     this.vibrationTimers = [];
     this.scheduled = [];
     this.generation = 0;
+    this.previewId = 0;
     this.media.addEventListener("ended", () => this.complete());
     this.media.addEventListener("error", () => {
       if (this.media.getAttribute("src"))
@@ -154,6 +157,7 @@ export class Playback {
     );
   }
   stopSources(futureOnly = false) {
+    this.previewId++;
     const now = this.ctx?.currentTime || 0;
     this.sources = this.sources.filter((item) => {
       if (futureOnly && item.when < now) return true;
@@ -223,16 +227,20 @@ export class Playback {
     for (const [key, value] of buffers) buffers.set(key, await value);
   }
   async preview(item) {
+    if (item.vibration && !navigator.vibrate) throw Error("Vibration is unavailable in this browser.");
+    const id = ++this.previewId;
     await this.activate();
     await this.prepareCues({ cues: { preview: [item] } });
     await this.resolveBuffers();
+    if (id !== this.previewId) return 0;
     this.stopSources();
     return this.cue(item);
   }
   async start(session, config, startCue) {
-    await this.activate();
-    this.preparing = true;
     const token = ++this.generation;
+    this.preparing = true;
+    await this.activate();
+    if (token !== this.generation) return false;
     await this.prepareCues(config);
     await this.resolveBuffers();
     const blob = session.plan
@@ -277,6 +285,7 @@ export class Playback {
     }
     if (token !== this.generation) return false;
     await this.media.play();
+    if (token !== this.generation) return false;
     this.preparing = false;
     this.active = true;
     this.schedule(false);

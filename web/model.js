@@ -1,3 +1,4 @@
+import { routes } from "./studio.js";
 import { catalog } from "./catalog.js";
 export const RATE = 44100;
 export const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -80,16 +81,69 @@ export const timerDefault = () => ({
     end: [{ sound: "double" }],
   },
 });
+// A linked range uses one take for the introduction, cue and its follow-up.
+// These 1-based ranges and frame arithmetic mirror StudioPractice.kt.
+const studio = new Map();
+for (const [id, key, links] of [
+  ["breath-glen-a", "breath", []],
+  ["body-scan-glen-a", "body_scan", []],
+  ["vision", "vision", [[1,2], [7,8]]],
+  ["sound", "sound", [[2,3], [4,6], [7,9]]],
+  ["together", "together", [[3,8]]],
+]) {
+  const a = routes[key + "_a"], b = routes[key + "_b"];
+  const total = RATE * (id === "body-scan-glen-a" ? 840 : 600);
+  const mean = Math.floor([...a, ...b].reduce((n, s) => n + s.fixed, 0) / 2);
+  const step = (a.length - 1) * RATE;
+  studio.set(id, { a, b, links, total, mean, step, nominal: Math.round((total - mean) / step) });
+}
+export const isStudio = id => studio.has(id);
+function silenceFor({total, step, nominal}, fixed, seconds) {
+  return seconds < nominal
+    ? Math.floor((total - fixed) * seconds / nominal)
+    : total - fixed + step * (seconds - nominal);
+}
+function studioPlan({guided, pause}, random, choices) {
+  const data = studio.get(guided);
+  if (choices == null) {
+    const picks = data.a.map(() => random() < 0.5 ? "a" : "b");
+    for (const [first, last] of data.links) picks.fill(picks[first-1], first-1, last);
+    choices = picks.join("");
+  }
+  if (typeof choices !== "string" || choices.length !== data.a.length || /[^ab]/.test(choices)
+      || data.links.some(([i,j]) => new Set(choices.slice(i-1, j)).size !== 1))
+    throw Error("Invalid guided checkpoint.");
+  const sections = [...choices].map((pick, i) => data[pick][i]);
+  const fixed = sections.reduce((n, s) => n + s.fixed, 0);
+  const weight = sections.reduce((n, s) => n + s.quiet, 0);
+  const silence = silenceFor(data, fixed, pause);
+  const spans = [];
+  let cursor = 0, accumulated = 0;
+  for (const s of sections) {
+    // At 300 seconds the intermediate product can exceed safe JS integer precision.
+    const start = cursor + Number(BigInt(accumulated) * BigInt(silence) / BigInt(weight));
+    for (const part of s.spans) spans.push({...part, start: start + part.start});
+    cursor += s.fixed;
+    accumulated += s.quiet;
+  }
+  return {version: 3, recording: guided, choices, spans, frames: fixed + silence};
+}
 export function plan(config, random = Math.random, chosen = null) {
+  // Existing Glen checkpoints carry a v2 array of section choices.
+  if (isStudio(config.guided) && !Array.isArray(chosen))
+    return studioPlan(config, random, chosen);
+  return legacyPlan(config, random, chosen);
+}
+export function legacyPlan(config, random = Math.random, chosen = null) {
   const cat = catalog[config.guided];
   if (!cat) return null;
   let choices =
     chosen ||
     cat.sections.map((s) => ({
       id: s.id,
-      opening: config.mix && config.guided === "guided-meditation" ? Math.floor(random() * s.openings.length) : 0,
+      opening: config.guided === "guided-meditation" ? Math.floor(random() * s.openings.length) : 0,
     }));
-  if (!chosen && config.mix && config.guided === "guided-meditation") {
+  if (!chosen && config.guided === "guided-meditation") {
     let middle = choices.slice(1, 7);
     for (let i = middle.length - 1; i > 0; i--) {
       let j = Math.floor(random() * (i + 1));
@@ -121,7 +175,13 @@ export function plan(config, random = Math.random, chosen = null) {
   };
 }
 export function pauseForMinutes(id, minutes) {
-  const min = plan({ guided: id, pause: 0, mix: false }).frames;
+  if (isStudio(id)) {
+    const {total, nominal, step, mean} = studio.get(id), frames = minutes * 60 * RATE;
+    const value = frames < total ? (frames - mean) * nominal / (total - mean)
+      : nominal + (frames - total) / step;
+    return Math.max(0, Math.min(300, Math.round(value)));
+  }
+  const min = legacyPlan({ guided: id, pause: 0 }, () => 0).frames;
   return Math.max(
     0,
     Math.min(
@@ -136,7 +196,7 @@ export function pauseForMinutes(id, minutes) {
 export const guidedDefault = (id) => ({
   ...timerDefault(),
   guided: id,
-  pause: pauseForMinutes(id, 10),
+  pause: pauseForMinutes(id, id === "body-scan-glen-a" ? 14 : 10),
   interval: 0,
   mix: false,
   cues: {
@@ -145,11 +205,26 @@ export const guidedDefault = (id) => ({
     end: [{ sound: "double" }],
   },
 });
-export const duration = (c) =>
-  c.guided ? plan({ ...c, mix: false }).frames / RATE : c.minutes * 60;
+export function duration(c) {
+  if (!c.guided) return c.minutes * 60;
+  const data = studio.get(c.guided);
+  if (data) return (data.mean + silenceFor(data, data.mean, c.pause)) / RATE;
+  return legacyPlan(c, () => 0).frames / RATE;
+}
+const additions = {vision: "Vision", sound: "Sound", together: "Together"};
+function addStudioPresets(state) {
+  if (!state.studioPresets) {
+    for (const [id, name] of Object.entries(additions)) {
+      if (!state.presets.some(p => p.id === id))
+        state.presets.push({id, name, config: guidedDefault(id)});
+    }
+    state.studioPresets = true;
+  }
+  return state;
+}
 export function initial() {
   const config = timerDefault();
-  return {
+  return addStudioPresets({
     version: 1,
     config,
     timerConfig: clone(config),
@@ -166,7 +241,7 @@ export function initial() {
     rotation: { start: -1, interval: -1, end: -1 },
     session: null,
     days: {},
-  };
+  });
 }
 export function move(cues, source, index, target, slot) {
   const next = clone(cues);
@@ -212,13 +287,21 @@ export function recordPractice(days, seconds, end = Date.now()) {
   return days;
 }
 
-export const meditationType = (c) => !c.guided ? "chimes" : c.guided.startsWith("body-scan") ? "body" : "breath";
-export const voice = (c) => c.guided?.includes("glen") ? "glen" : c.mix ? "mixed" : "henry";
+export function meditationType({guided}) {
+  if (!guided) return "chimes";
+  if (Object.hasOwn(additions, guided)) return guided;
+  return guided.startsWith("body-scan") ? "body" : "breath";
+}
+export const voice = c => !c.guided || isStudio(c.guided) ? "glen" : "henry";
+function recording(type, narrator) {
+  if (Object.hasOwn(additions, type)) return type;
+  if (type === "body") return narrator === "henry" ? "body-scan-current" : "body-scan-glen-a";
+  return narrator === "henry" ? "guided-meditation" : "breath-glen-a";
+}
 export function withVoice(c, value) {
-  if (voice(c) === value) return c;
-  const body = meditationType(c) === "body";
-  const id = body ? value === "glen" ? "body-scan-glen-a" : "body-scan-current" : value === "glen" ? "breath-glen-a" : "guided-meditation";
-  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60), mix: !body && value === "mixed" };
+  if (voice(c) === value || !["body", "breath"].includes(meditationType(c))) return c;
+  const id = recording(meditationType(c), value);
+  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60) };
 }
 export function withType(c, type) {
   if (meditationType(c) === type) return c;
@@ -226,13 +309,12 @@ export function withType(c, type) {
     const minutes = Math.max(1, Math.min(180, Math.round(duration(c) / 60)));
     return { ...timerDefault(), minutes, interval: defaultInterval(minutes) };
   }
-  let narrator = c.guided ? voice(c) : "glen";
-  if (type === "body" && narrator === "mixed") narrator = "henry";
-  const id = type === "body" ? narrator === "glen" ? "body-scan-glen-a" : "body-scan-current" : narrator === "glen" ? "breath-glen-a" : "guided-meditation";
-  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60), mix: narrator === "mixed" };
+  const id = recording(type, voice(c));
+  return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60) };
 }
 // Current working configurations and explicit saved baselines are independent.
 export function migratePresets(state) {
+  addStudioPresets(state);
   for (const p of state.presets) p.current ??= clone(p.config);
   const selected = state.presets.find(p => p.id === state.editing);
   if (selected) selected.current = clone(state.config);

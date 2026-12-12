@@ -1,3 +1,14 @@
+# Browser verification · 12 December 2026
+
+Compared the 8 December public browser baseline with the 12 December Android application, including StudioPractice, StudioCatalog, GuidedPauses, PresetPicker, AppLanguage, HistoryScreen, MeditationHistoryCard and ReminderPicker. Inspected the original Meditate, ordered chime and fullscreen references and the 12 December settings, list and editor comparisons.
+
+- 13 Node checks passed. These cover the 444 audio hashes, PCM lengths, exact authored studio spans and durations, compatible mixed takes, zero and long pauses, migration, legacy checkpoints, timer cues, daily aggregates, streaks and reminder eligibility.
+- Isolated Chromium served only the runtime paths allowed by the Pages workflow. The player reached running state for all five guided practices. Sound advanced, paused, reloaded offline and resumed the same route at the saved position. A deliberately uncached Vision load failed offline, remained paused and recovered online. A complete offline download cached 442 playable WAV/FLAC files. Body Scan, Breath, Together and the timer then played offline. A simulated earlier browser state preserved an old Glen checkpoint and resumed its original media.
+- Browser checks exercised the preset and narrator menus, inline naming, copying, delete cancellation, deletion and Undo after reload, duplicate chimes, touch and button transfers, removal and preview, fullscreen entry and external exit, backup round-trip, language switch both ways, history registration and Undo, gap changes, period/day selection, reminder wheels, independent rules, help and return using visible controls, Escape and browser Back. A synthetic due rule produced an in-page reminder once across reloads.
+- Reviewed 390 × 844 phone views, 320 px at 135% text, landscape and wide desktop reflow. All data was synthetic. No real notification grant or system delivery, physical phone, screen reader, subjective listening or guaranteed background playback was tested. The browser excludes Android app monitoring and blocking.
+
+Earlier records below describe prior versions.
+
 # Meditation website verification · 4 December 2026
 
 ## Scope and implementation
