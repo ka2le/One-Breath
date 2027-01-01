@@ -154,7 +154,7 @@ class ContextChecks(private val runner: Instrumentation) {
         tap("Today")
         check("coverage counts an available zero and excludes missing days") {node("4/7 days available")!=null}
         screenshot("history-coverage")
-        check("Today is deliberate and hidden once selected") {node("Today")==null}
+        check("Today keeps its place and disables once selected") {node("Today")?.isEnabled == false}
         reveal("Total time · 4/7 days available")
         check("lower App time total carries the same coverage") {node("Total time · 4/7 days available")!=null}
         screenshot("history-total-coverage")

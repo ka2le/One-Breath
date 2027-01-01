@@ -30,7 +30,12 @@ internal fun settingsInset() = with(LocalDensity.current) {
 
 /** Scrolling content never drags its parent. Only the handle can move the sheet. */
 @Composable
-fun SettingsSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsSheet(
+    onDismissRequest: () -> Unit,
+    handleAction: (@Composable () -> Unit)? = null,
+    leadingAction: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val density = LocalDensity.current
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     val topInset = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
@@ -53,16 +58,30 @@ fun SettingsSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope
         // Constrain content, not the Surface: the native anchors need the full window height.
         Column(Modifier.fillMaxWidth().heightIn(max = (windowHeight - topInset - 24.dp).coerceAtLeast(1.dp))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            Box(Modifier.fillMaxWidth().height(48.dp)
-                .draggable(rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
-                    Orientation.Vertical, enabled = !closing,
-                    onDragStopped = { velocity ->
-                        if (dragOffset >= distance || (dragOffset > 0f && velocity >= fling)) close()
-                        else animate(dragOffset, 0f) { value, _ -> dragOffset = value }
-                    })
-                .clickable(role = Role.Button, onClick = ::close)
-                .semantics { contentDescription = uiText("Close settings sheet", "Stäng inställningspanelen") }, contentAlignment = Alignment.Center) {
-                Box(Modifier.width(32.dp).height(4.dp).background(Quiet, RoundedCornerShape(2.dp)))
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Equal side slots keep the handle centered even when the label wraps.
+                    if (leadingAction != null) {
+                        Box(Modifier.weight(1f).padding(start = 16.dp)) { leadingAction() }
+                    }
+                    val handle = if (leadingAction == null) Modifier.weight(1f) else Modifier.width(56.dp)
+                    Box(handle.height(48.dp)
+                        .draggable(rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+                            Orientation.Vertical, enabled = !closing,
+                            onDragStopped = { velocity ->
+                                if (dragOffset >= distance || (dragOffset > 0f && velocity >= fling)) close()
+                                else animate(dragOffset, 0f) { value, _ -> dragOffset = value }
+                            })
+                        .clickable(role = Role.Button, onClick = ::close)
+                        .semantics { contentDescription = uiText("Close settings sheet", "Stäng inställningspanelen") })
+                    if (leadingAction != null || handleAction != null) {
+                        val trailing = if (leadingAction == null) Modifier else Modifier.weight(1f)
+                        Box(trailing.padding(start = 4.dp, end = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            handleAction?.invoke()
+                        }
+                    }
+                }
+                Box(Modifier.align(Alignment.Center).width(32.dp).height(4.dp).background(Quiet, RoundedCornerShape(2.dp)))
             }
             content()
         }

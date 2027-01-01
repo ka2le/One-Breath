@@ -12,6 +12,12 @@ import java.io.File
 import java.io.FileInputStream
 import org.json.JSONObject
 
+internal fun BreathStore.expectedMenuTitle(): String {
+    presets.value.firstOrNull { it.id == editingPreset.value }?.let { return it.displayName }
+    val guide = GuidedMeditations.find(guidedAudioId.value) ?: return "Custom"
+    return "${guide.title} · ${GuidedVoice.selected(currentConfiguration()).label}, Custom"
+}
+
 /** Disposable emulator fixture; never run against personal app data. */
 class PresetMenuChecks(private val runner: Instrumentation) {
     private val context get() = runner.targetContext
@@ -44,7 +50,7 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         Thread.sleep(350)
     }
     private fun menu() {
-        val name = store.presets.value.first { it.id == store.editingPreset.value }.name
+        val name = store.expectedMenuTitle()
         tap("Meditation presets, $name")
     }
     private fun text(value: String) {
@@ -74,7 +80,7 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         shell("settings put secure show_ime_with_hard_keyboard 1")
         shell("wm size 864x1536"); shell("wm density 384"); shell("settings put system font_scale 1.3")
         Thread.sleep(1000)
-        main { store.loadPreset("guided-meditation"); store.resetPreset(); store.loadPreset("default-timer"); store.resetPreset() }
+        main { store.renamePreset("default-timer", "Basic"); store.loadPreset("default-timer") }
         val setups = store.presets.value.associate { it.id to (it.configuration to it.current) }
         runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         tap("Meditate"); menu()
@@ -90,9 +96,9 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         check("outside name field keeps rename with keyboard") { store.presets.value.first { it.id == "default-timer" }.name == "Basic renamed on keyboard" }
         check("compact naming leaves complete configurations untouched") { store.presets.value.all { setups[it.id] == (it.configuration to it.current) } }
         main { store.renamePreset("default-timer", "Basic"); store.loadPreset("guided-meditation") }
-        check("relaunch selection keeps guided recording identity") { store.currentConfiguration().guidedAudioId == "guided-meditation" }
+        check("relaunch selection keeps guided recording identity") { store.currentConfiguration().guidedAudioId == GuidedMeditations.defaultBreath.id }
         main { store.duration(10); store.intervalSeconds(60) }
-        check("stale timer controls cannot change guided type") { store.currentConfiguration().guidedAudioId == "guided-meditation" && store.intervalSeconds.value == 0 }
+        check("stale timer controls cannot change guided type") { store.currentConfiguration().guidedAudioId == GuidedMeditations.defaultBreath.id && store.intervalSeconds.value == 0 }
         shell("wm size reset"); shell("wm density reset"); shell("settings put system font_scale 1.0")
         Thread.sleep(1200)
         menu(); waitFor("normal dropdown") { node("Load preset Breath") != null }
@@ -118,30 +124,28 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         menu(); tap("Load preset Basic")
         main { store.duration(15); store.intervalSeconds(60) }
         val saved = store.presets.value.first { it.id == "default-timer" }.configuration
-        menu(); tap("Load preset Breath"); menu(); tap("Load preset Basic")
-        check("switch back restores fifteen minute draft with one minute reminders") { store.duration.value == 15 && store.intervalSeconds.value == 60 }
-        check("switch preserves original saved setup") { saved.minutes == 10 && store.presets.value.first { it.id == "default-timer" }.configuration == saved }
-        check("working copies and selection survive store reconstruction") {
+        check("edits detach and survive restart without changing saved preset") {
             val restored = BreathStore(context)
-            restored.duration.value == 15 && restored.editingPreset.value == "default-timer" && restored.presets.value.first { it.id == "default-timer" }.current.minutes == 15
+            restored.duration.value == 15 && restored.editingPreset.value == null &&
+                restored.presets.value.first { it.id == "default-timer" }.configuration == saved
         }
-        menu(); tap("Reset Basic to saved setup")
-        check("reload restores saved setup") { store.duration.value == 10 }
-        main { store.duration(15) }
-        tap("Save current setup for Basic")
-        main { store.duration(20) }
-        tap("Reset Basic to saved setup")
-        check("save replaces baseline and reload uses it") { store.duration.value == 15 }
-        tap("New meditation from current setup")
+        menu(); tap("Save as new preset")
+        text("Discard"); tap("Cancel")
+        check("cancel keeps only the draft") { store.presets.value.size == 6 && store.duration.value == 15 }
+        menu(); tap("Save as new preset")
+        text("Evening"); screenshot("save-as-name"); tap("Save")
         val copy = store.editingPreset.value!!
-        check("new is named and selected immediately") { store.presets.value.first { it.id == copy }.name == "NEW MEDITATION" && store.timer.value.status == TimerStatus.IDLE }
-        check("new copies current into saved and working versions") { store.presets.value.first { it.id == copy }.let { it.configuration == it.current && it.current.minutes == 15 } }
-        menu(); tap("Rename preset NEW MEDITATION"); text("Evening")
-        shell("input keyevent KEYCODE_ENTER"); Thread.sleep(350)
-        check("Enter commits inline name") { store.presets.value.first { it.id == copy }.name == "Evening" && node("Meditation name") == null }
+        check("new snapshot selected") { store.presets.value.last().name == "Evening" && store.presets.value.last().configuration.minutes == 15 }
+        main { store.duration(20) }
+        menu(); tap("Load preset Basic")
+        check("original loads the saved ten minutes") { store.duration.value == 10 }
+        menu(); tap("Load preset Evening")
+        check("reloading a row discards later edits") { store.duration.value == 15 }
+        menu()
         tap("Rename preset Evening"); text("Evening quiet practice with a long meditation name")
         screenshot("preset-menu-keyboard")
         tap("Delete preset Evening")
+        waitFor("visible confirmation") { node("Delete") != null }
         check("delete requires confirmation") { store.presets.value.any { it.id == copy } && node("Delete") != null }
         tap("Keep")
         check("keep preserves preset") { store.presets.value.any { it.id == copy } }
@@ -150,9 +154,9 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         menu(); tap("Rename preset Evening quiet practice with a long meditation name")
         tap("Delete preset Evening quiet practice with a long meditation name"); screenshot("preset-menu-delete")
         tap("Delete")
-        check("confirmed deletion removes only copy") { store.presets.value.none { it.id == copy } && store.presets.value.count { it.isStarter } == 3 }
+        check("confirmed deletion removes only copy") { store.presets.value.none { it.id == copy } && store.presets.value.count { it.isStarter } == 6 }
         tap("Undo deletion of Evening quiet practice with a long meditation name")
-        check("undo restores both versions") { store.presets.value.first { it.id == copy }.let { it.current.minutes == 15 && it.configuration.minutes == 15 } }
+        check("undo restores the saved setup") { store.presets.value.first { it.id == copy }.let { it.current.minutes == 15 && it.configuration.minutes == 15 } }
         tap("Rename preset Basic")
         check("starter can rename and exposes delete in dropdown") { node("Meditation name") != null && node("Delete preset Basic") != null }
         main { store.removePreset("default-timer") }
@@ -164,32 +168,32 @@ class PresetMenuChecks(private val runner: Instrumentation) {
         waitFor("timer running") { store.timer.value.status == TimerStatus.RUNNING }
         Thread.sleep(500)
         menu(); tap("Load preset Breath")
-        check("running timer switches directly to ready guided setup") { store.guidedAudioId.value == "guided-meditation" && store.timer.value.status == TimerStatus.IDLE }
+        check("running timer switches directly to ready guided setup") { store.guidedAudioId.value == GuidedMeditations.defaultBreath.id && store.timer.value.status == TimerStatus.IDLE }
         check("switch records elapsed time without completion") { completionCount() == completions && store.history.value.values.sumOf { it.meditationMs } > 0 }
         main { store.guidedPauseSeconds(20) }
-        menu(); tap("New meditation from current setup")
+        menu(); tap("Save as new preset"); text("Short pauses"); tap("Save")
         val guidedCopy = store.presets.value.first { it.id == store.editingPreset.value }
         check("guided duplicate preserves recording and pause") { GuidedMeditations.isBreath(guidedCopy.current.guidedAudioId) && guidedCopy.current.guidedPauseSeconds == 20 }
         main { MeditationService.command(context, MeditationService.START) }
         waitFor("guided running") { store.timer.value.status == TimerStatus.RUNNING }
         menu(); tap("Load preset Body Scan")
-        check("preparing or playing guided session switches without playback") { store.guidedAudioId.value == "body-scan" && store.timer.value.status == TimerStatus.IDLE }
+        check("preparing or playing guided session switches without playback") { store.guidedAudioId.value == GuidedMeditations.defaultBodyScan.id && store.timer.value.status == TimerStatus.IDLE }
         Thread.sleep(1500)
         check("old guided callbacks cannot restart replacement") { store.timer.value.status == TimerStatus.IDLE && completionCount() == completions }
         main { store.session(store.readySession().copy(status = TimerStatus.PAUSED)) }
         menu(); tap("Load preset Basic")
-        check("paused switch returns to ready") { store.timer.value.status == TimerStatus.IDLE && store.duration.value == 15 }
+        check("paused switch returns to ready") { store.timer.value.status == TimerStatus.IDLE && store.duration.value == 10 }
         // Simulate an already queued Play carrying an old selection revision.
         main { context.startService(Intent(context, MeditationService::class.java).setAction(MeditationService.START).putExtra("preset_revision", store.presetRevision - 1)) }
         Thread.sleep(600)
         check("stale queued Play cannot start selected preset") { store.timer.value.status == TimerStatus.IDLE }
         val encoded = encodePresets(store.presets.value)
-        check("schema seven roundtrip preserves saved and current") { decodePresets(encoded) == store.presets.value }
+        check("schema eight roundtrip preserves snapshots") { decodePresets(encoded) == store.presets.value }
         val old = JSONObject(encoded).put("version", 6)
         val array = old.getJSONArray("presets")
         repeat(array.length()) { array.getJSONObject(it).remove("current") }
         check("legacy snapshots start with equal working version") { decodePresets(old.toString()).all { it.current == it.configuration } }
-        val damaged = JSONObject(encoded)
+        val damaged = JSONObject(encoded).put("version",7)
         damaged.getJSONArray("presets").getJSONObject(0).put("current", JSONObject().put("minutes", "bad"))
         check("corrupt working copy recovers saved setup and neighbours") { decodePresets(damaged.toString()).let { it.size == store.presets.value.size && it.first().current == it.first().configuration } }
         shell("wm size 864x1536"); shell("wm density 384"); shell("settings put system font_scale 1.3"); Thread.sleep(1000)

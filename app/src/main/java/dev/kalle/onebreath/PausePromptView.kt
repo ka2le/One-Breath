@@ -156,7 +156,10 @@ class PausePromptView(base: Context, private val pkg: String, private val onNotN
             updateAnswer()
         }
         fun key(label: String, description: String = label, action: () -> Unit) = TextView(context).apply {
-            text = label; textSize = 24f; gravity = Gravity.CENTER; setTextColor(SAGE)
+            val icon = when (label) { "⌫" -> R.drawable.ic_backspace; "✓" -> R.drawable.ic_submit; else -> null }
+            text = if (icon == null) label else ""
+            if (icon != null) { foreground = context.getDrawable(icon); foregroundGravity = Gravity.CENTER }
+            textSize = 24f; gravity = Gravity.CENTER; setTextColor(SAGE)
             contentDescription = description; isClickable = true; isFocusable = true
             background = RippleDrawable(ColorStateList.valueOf(Color.argb(35, 185, 205, 182)),
                 GradientDrawable().apply { setColor(Color.rgb(25, 34, 36)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.rgb(42, 55, 56)) }, null)
@@ -297,18 +300,25 @@ private class DandelionView(context: Context) : View(context) {
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); animation.start() }
     override fun onDetachedFromWindow() { animation.cancel(); super.onDetachedFromWindow() }
+    private val crown = Path()
+    /** The same upright seed as [SeedShape], turned about its body. */
     private fun seed(canvas: Canvas, bx: Float, by: Float, angle: Float, length: Float, fan: Float, stroke: Float, alpha: Int) {
-        val a = Math.toRadians(angle - 90.0)
-        val tx = bx + cos(a).toFloat() * length; val ty = by + sin(a).toFloat() * length
+        canvas.save()
+        canvas.translate(bx, by); canvas.rotate(angle)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = stroke; paint.color = SEED; paint.alpha = alpha
-        canvas.drawLine(bx, by, tx, ty, paint)
-        paint.strokeWidth = stroke * .8f
+        canvas.drawLine(0f, 0f, 0f, -length, paint)
+        crown.rewind()
         for (k in -3..3) {
-            val b = Math.toRadians(angle + k * 22.0 - 90.0); val l = fan * (1f - abs(k) * .08f)
-            canvas.drawLine(tx, ty, tx + cos(b).toFloat() * l, ty + sin(b).toFloat() * l, paint)
+            val a = Math.toRadians(k * 20.0); val l = fan * (1f - .015f * k * k)
+            val across = l * sin(a).toFloat(); val up = l * cos(a).toFloat()
+            crown.moveTo(0f, -length)
+            crown.quadTo(across * .3f, -length - up * .62f - l * .08f, across, -length - up)
         }
+        paint.strokeWidth = stroke * .75f
+        canvas.drawPath(crown, paint)
         paint.style = Paint.Style.FILL; paint.color = Color.rgb(176, 122, 78); paint.alpha = alpha
-        canvas.drawCircle(bx, by, stroke * 1.3f, paint)
+        canvas.drawCircle(0f, 0f, stroke * 1.3f, paint)
+        canvas.restore()
     }
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f; val cy = height / 2f

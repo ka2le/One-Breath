@@ -27,6 +27,18 @@ data class DayRecord(
     fun undoRegisteredMeditation() = copy(registeredSessions = (registeredSessions - 1).coerceAtLeast(0))
 }
 
+/** Undo applies one inverse change to the live day, never a stale copy of its other totals. */
+data class RegistrationChange(val day: LocalDate, val removed: Boolean = false) {
+    fun applyTo(record: DayRecord): DayRecord? = when {
+        removed && record.registeredSessions == 0 -> null
+        removed -> record.undoRegisteredMeditation()
+        record.completedSessions == Int.MAX_VALUE -> null
+        else -> record.registerMeditation()
+    }
+
+    fun inverse() = copy(removed = !removed)
+}
+
 data class Streak(val current: Int, val longest: Int)
 
 const val DEFAULT_MEDITATION_STREAK_GAP = 3
@@ -109,14 +121,4 @@ fun periodDelta(values: List<Long?>, previous: List<Long?>): Double? {
     val before = previous.sumOf { it!! }
     if (before == 0L) return null
     return (values.sumOf { it!! } - before).toDouble() * 100 / before
-}
-
-const val DEFAULT_UNLOCK_MINUTES = 10
-
-data class UnlockWindows(val boot: Int, val deadlines: Map<String, Long> = emptyMap()) {
-    fun active(now: Long, currentBoot: Int): Set<String> =
-        if (currentBoot != boot) emptySet() else deadlines.filterValues { it > now }.keys
-    fun grant(pkg: String, now: Long, minutes: Int, currentBoot: Int): UnlockWindows =
-        UnlockWindows(currentBoot, deadlines.filter { boot == currentBoot && it.value > now } +
-            (pkg to (now + minutes.coerceIn(1, 180) * 60_000L)))
 }

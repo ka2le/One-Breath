@@ -19,12 +19,16 @@ internal class StudioPractice(
 ) {
     val gaps = a.lastIndex
     private val total = recording.durationMs * GuidedMix.RATE / 1000
-    private val averageFixed = (a.sumOf { it.fixed } + b.sumOf { it.fixed }) / 2
+    private val authoredFixed = (a.sumOf { it.fixed } + b.sumOf { it.fixed }) / 2
+    private val averageFixed = authoredFixed - a.last().protected
+    private val shortClosing = a.last().copy(protected = 0L, parts = GuidedClosing.glenShort(recording.id))
     private val step = gaps * GuidedMix.RATE.toLong()
-    val defaultSeconds = ((total - averageFixed).toDouble() / step).roundToInt()
+    // Keep existing presets at their authored duration by returning the tail to the practice gaps.
+    val defaultSeconds = ((total - authoredFixed).toDouble() / step).roundToInt()
 
     init {
         require(a.map { it.label } == b.map { it.label })
+        require(a.last().protected == b.last().protected)
         require(listOf(a,b).all { route -> route.sumOf { it.fixed + it.quiet } == total })
     }
 
@@ -34,26 +38,38 @@ internal class StudioPractice(
         else total - fixed + step * (seconds - defaultSeconds)
 
     fun previewFrames(seconds: Int) = averageFixed + silence(averageFixed, seconds)
-    fun nearest(ms: Long): Int {
+    fun estimatedFixed(count: Int) = Guidance.estimatedFixed(recording.id, count,
+        a.dropLast(1).zip(b) { first, second -> (first.fixed + second.fixed) / 2 } + shortClosing.fixed)
+    fun nearest(ms: Long, fixed: Long = averageFixed): Int {
         val frames = ms * GuidedMix.RATE / 1000.0
-        return (if (frames < total) (frames - averageFixed) * defaultSeconds / (total - averageFixed)
+        return (if (frames < total) (frames - fixed) * defaultSeconds / (total - fixed)
             else defaultSeconds + (frames - total) / step).roundToInt().coerceIn(0, GuidedPauses.MAX_SECONDS)
     }
 
-    fun choose(seconds: Int, random: Random): String {
+    fun choose(seconds: Int, random: Random) = "studio-v2;${recording.id};$seconds;${variants(random)}"
+
+    fun variants(random: Random): String {
         val choices = CharArray(a.size) { if (random.nextBoolean()) 'a' else 'b' }
         for (range in linked) for (n in range) choices[n-1] = choices[range.first-1]
-        return "studio-v1;${recording.id};$seconds;${choices.concatToString()}"
+        return choices.concatToString()
     }
 
-    fun resolve(seconds: Int, choices: String): GuidedTimeline {
+    fun resolve(seconds: Int, choices: String, omitted: Set<Int> = emptySet(),
+                originalClosing: Boolean = false): GuidedTimeline {
+        require(Guidance.optional(recording.id).containsAll(omitted))
         require(seconds in 0..GuidedPauses.MAX_SECONDS && choices.length == a.size)
         require(linked.all { range -> range.all { choices[it-1] == choices[range.first-1] } })
         val selected = choices.mapIndexed { i, c ->
-            when (c) { 'a' -> a[i]; 'b' -> b[i]; else -> error("Invalid studio variant") }
-        }
+            val section = when (c) { 'a' -> a[i]; 'b' -> b[i]; else -> error("Invalid studio variant") }
+            when {
+                originalClosing || i != a.lastIndex -> section
+                omitted.isNotEmpty() -> shortClosing
+                else -> section.copy(protected = 0L)
+            }
+        }.filterIndexed { index, _ -> index + 1 !in omitted }
         val fixed = selected.sumOf { it.fixed }
-        val rest = silence(fixed, seconds)
+        val rest = if (omitted.isEmpty()) silence(fixed, seconds)
+            else seconds * selected.lastIndex * GuidedMix.RATE.toLong()
         val weights = selected.sumOf { it.quiet }
         var cursor = 0L
         var accumulated = 0L
@@ -79,7 +95,9 @@ internal object Studio {
             // Keep each gong/bell, source enquiry and disappearing thought with its follow-up.
             StudioPractice(GuidedMeditations.sound, sound_a, sound_b, 2..3, 4..6, 7..9),
             // Hands vs room, gaze, bowl vs gong and the return to closed eyes form one sequence.
-            StudioPractice(GuidedMeditations.together, together_a, together_b, 3..8)
+            StudioPractice(GuidedMeditations.together, together_a, together_b, 3..8),
+            // A's gap/outline and B's line must keep their matching visual follow-up.
+            StudioPractice(GuidedMeditations.oneAtATime, OneAtATimeCatalog.a, OneAtATimeCatalog.b, 5..7)
         ).associateBy { it.recording.id }
     }
     operator fun get(id: String?) = practices[id]

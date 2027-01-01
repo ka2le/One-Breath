@@ -5,30 +5,30 @@ import org.junit.Test
 
 class PresetWorkingCopyTest {
     private val basic = MeditationPreset("basic", "Basic", initialTimerConfiguration().normalized())
-    @Test fun changingAndReturningKeepsWorkingCopyAndOriginalSavedSetup() {
-        val edited = basic.edited(basic.current.copy(minutes = 15))
-        val library = listOf(edited, MeditationPreset("breath-copy", "Breath", guidedConfiguration().normalized()))
-        assertEquals(15, library.first { it.id == "basic" }.current.minutes)
-        assertEquals(10, library.first { it.id == "basic" }.configuration.minutes)
-        assertTrue(edited.changed)
-        assertEquals(60, edited.current.intervalSeconds)
+    @Test fun legacyDraftBecomesASeparateSnapshotAndLeavesOriginalLoadable() {
+        val edited = basic.edited(basic.configuration.copy(minutes = 15))
+        val library = listOf(edited).asSnapshots(" (edited)")
+        assertEquals(basic, library.first())
+        assertEquals("Basic (edited)", library.last().name)
+        assertEquals(15, library.last().configuration.minutes)
+        assertNotEquals(basic.id, library.last().id)
+        assertEquals(library, library.asSnapshots(" (edited)"))
     }
-    @Test fun saveAndResetAreIndependentAndApplyToCompleteSettings() {
-        val changed = basic.edited(basic.current.copy(minutes = 15, intervalSeconds = 120,
-            cues = mapOf(ChimeEvent.START to ChimeCue(ChimeSound.OFF))))
-        assertEquals(basic, changed.reset())
-        val saved = changed.saved()
-        assertFalse(saved.changed)
-        assertEquals(saved, saved.edited(saved.current.copy(minutes = 30)).reset())
-        assertEquals(changed.current.cues, saved.configuration.cues)
+    @Test fun renameOnlyTheOriginalSplitAttentionStarter() {
+        val starter = MeditationPreset("together","Together",guidedConfiguration(GuidedMeditations.together).normalized())
+        val custom = starter.copy(id = "copy")
+        val restored = listOf(starter,custom).asSnapshots(" (edited)")
+        assertEquals(starter.copy(name = "Split attention"),restored.first())
+        assertEquals(custom,restored.last())
+        val renamed = starter.copy(name = "Rest")
+        assertEquals(renamed,listOf(renamed).asSnapshots(" (edited)").single())
     }
-    @Test fun newCopyUsesCurrentAsBothVersionsWithoutChangingSource() {
-        val source = basic.edited(basic.current.copy(minutes = 15))
-        val copied = emptyList<MeditationPreset>().savePreset("new", "NEW MEDITATION", source.current).single()
-        assertEquals(source.current, copied.current)
-        assertEquals(copied.current, copied.configuration)
-        assertFalse(copied.isStarter)
-        assertEquals(10, source.configuration.minutes)
+    @Test fun newCopyUsesCurrentWithoutChangingSource() {
+        val setup = basic.configuration.copy(minutes = 15)
+        val library = listOf(basic).savePreset("new","Basic",setup)
+        assertEquals(2, library.size)
+        assertEquals(basic, library.first())
+        assertEquals(setup, library.last().configuration)
     }
     @Test fun renamingPreservesBothVersionsAndStableIdentity() {
         val source = listOf(basic.copy(id = "default-timer").edited(basic.current.copy(minutes = 15)))
@@ -59,7 +59,8 @@ class PresetWorkingCopyTest {
     @Test fun guidedSwitchUsesMediaPositionAndCancelsPreparation() {
         val session = TimerSession(guidedAudioId = "guided-meditation", waitingForAudio = true)
             .copy(status = TimerStatus.RUNNING)
-        assertEquals(588_000L, session.interrupted(999_999, 12_000).remainingMs)
+        assertEquals(588_000L, session.start(100).interrupted(999_999, 12_000).remainingMs)
+        assertEquals(600_000L, session.interrupted(999_999, 12_000).remainingMs)
         assertEquals(600_000L, session.interrupted(999_999).remainingMs)
         assertFalse(session.interrupted(999_999).waitingForAudio)
     }

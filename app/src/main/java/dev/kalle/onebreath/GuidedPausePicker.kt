@@ -1,15 +1,14 @@
 package dev.kalle.onebreath
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -19,14 +18,10 @@ fun GuidedPausePicker(recording: GuidedRecording, seconds: Int, onChange: (Int) 
     var reset by remember(recording.id) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
         Text(pauseLabel(recording.id),fontSize=14.sp,color=Quiet,modifier=Modifier.padding(top=8.dp))
-        Box(Modifier.fillMaxWidth().height(wheelHeight),contentAlignment=Alignment.Center) {
-            Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=.08f)))
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                key(recording.id) {
-                    NumberWheel(seconds,0..GuidedPauses.MAX_SECONDS,reset,Modifier.weight(1f),uiText("Guided pause seconds wheel", "Sekundhjul för guidade pauser"),uiText("seconds", "sekunder"),
-                        height=wheelHeight) { onChange(it) }
-                }
-                Text("s",fontSize=15.sp,color=Quiet,modifier=Modifier.width(48.dp))
+        WheelWithUnit("s",wheelHeight,Modifier.fillMaxWidth()) { width ->
+            key(recording.id) {
+                NumberWheel(seconds,0..GuidedPauses.MAX_SECONDS,reset,width,uiText("Guided pause seconds wheel", "Sekundhjul för guidade pauser"),uiText("seconds", "sekunder"),
+                    height=wheelHeight) { onChange(it) }
             }
         }
         GuidedDurationShortcuts(recording.id,seconds,true,inSheet=true) { onChange(it); reset++ }
@@ -35,21 +30,51 @@ fun GuidedPausePicker(recording: GuidedRecording, seconds: Int, onChange: (Int) 
 
 
 @Composable
-fun GuidedDurationShortcuts(id: String, seconds: Int, enabled: Boolean, inSheet: Boolean = false, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf(10,15,20,30).forEach { minutes ->
-            val pause = GuidedPauses.forMinutes(id,minutes)
-            if(inSheet) FilterChip(selected=seconds==pause,onClick={onChange(pause)},enabled=enabled,
-                label={Text("$minutes",fontSize=15.sp)},modifier=Modifier.weight(1f).heightIn(min=48.dp)
-                    .semantics { contentDescription=(if (AppLanguage.swedish) "Guidat förval på $minutes min" else "$minutes minute guided preset") },
-                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
-            else Surface(onClick={onChange(pause)},enabled=enabled,shape=RoundedCornerShape(20.dp),
-                color=if(seconds==pause && enabled) Sage.copy(alpha=.12f) else Panel,
-                modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics { contentDescription=(if (AppLanguage.swedish) "Guidat förval på $minutes min" else "$minutes minute guided preset") }) {
-                Text("$minutes",modifier=Modifier.padding(vertical=13.dp),fontSize=15.sp,
-                    textAlign=androidx.compose.ui.text.style.TextAlign.Center,
-                    color=if(seconds==pause && enabled) Sage else Quiet)
+internal fun GuidedSectionPicker(id: String, seconds: Int, sections: Int, preview: GuidedPreview,
+                                 previewPause: (Int?) -> Unit, previewCount: (Int?) -> Unit,
+                                 onPause: (Int) -> Unit, onShortcut: (Int) -> Unit, onSections: (Int) -> Unit) {
+    val pause = uiText("Average pause", "Snittpaus")
+    val amount = uiText("Amount of guidance", "Mängd guidning")
+    val range = Guidance.range(id)
+    val full = range.last
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            for (label in listOf(pause, amount)) {
+                Text(label, Modifier.weight(1f), color = Quiet, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text("$seconds s", Modifier.weight(1f), color = Sky, fontSize = 18.sp, textAlign = TextAlign.Center)
+            Text("$sections / $full", Modifier.weight(1f), color = Sky, fontSize = 18.sp, textAlign = TextAlign.Center)
+        }
+        Row(Modifier.fillMaxWidth().height(192.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            val track = Modifier.width(72.dp).fillMaxHeight()
+            VerticalSteps(seconds, 0..GuidedPauses.MAX_SECONDS, track, pause,
+                uiText("$seconds seconds", "$seconds sekunder"), onPreview = previewPause, onChange = onPause)
+            VerticalSteps(sections, range, track, amount,
+                uiText("$sections of $full sections", "$sections av $full avsnitt"),
+                ticks = full - range.first, onPreview = previewCount, onChange = onSections)
+        }
+        GuidedDurationShortcuts(id, seconds, true, true, preview, sections, onShortcut)
+    }
+}
+
+@Composable
+internal fun GuidedDurationShortcuts(id: String, seconds: Int, enabled: Boolean, inSheet: Boolean = false,
+                                     preview: GuidedPreview? = null, sections: Int = Guidance.full(id),
+                                     onChange: (Int) -> Unit) {
+    val full = Guidance.full(id)
+    val shortcuts = remember(id, preview) {
+        listOf(10,15,20,30).map { minutes ->
+            minutes to (preview?.nearest(id, full, minutes * 60_000L) ?: GuidedPauses.forMinutes(id, minutes))
+        }
+    }
+    Segments(Modifier.padding(top=8.dp),color=if(inSheet) Well else Panel) {
+        shortcuts.forEach { (minutes, pause) ->
+            Segment("$minutes",sections == full && seconds == pause,Modifier.semantics {
+                contentDescription=uiText("$minutes minute guided preset", "Guidat förval på $minutes min")
+                stateDescription=uiText("Full guidance, $full sections", "Full guidning, $full avsnitt")
+            },enabled=enabled) {onChange(pause)}
         }
     }
 }

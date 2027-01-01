@@ -14,7 +14,7 @@ class GuidedPausesTest {
                 val config=guidedConfiguration(recording).copy(guidedPauseSeconds=seconds).normalized()
                 val plan=GuidedPlan.choose(config)!!; val timeline=GuidedPlan.resolve(plan)
                 assertTrue(GuidedPlan.validFor(plan,recording.id,timeline.durationMs))
-                val catalog=GuidedPauses.sections(recording.id)
+                val catalog=GuidedPauses.henrySections(recording.id, false)
                 val sections=plan.split(';')[3].split(',').map { row -> catalog.single { it.id==row.substringBefore(':') } }
                 assertEquals(timeline.spans.sumOf { it.frames } + sections.sumOf { it.pauses.sum()+it.quietAfter } +
                     seconds*GuidedPauses.count(recording.id)*GuidedMix.RATE.toLong(),timeline.frames)
@@ -52,14 +52,16 @@ class GuidedPausesTest {
             assertEquals(spans.size,spans.map { it.clip }.toSet().size)
             assertTrue(spans.zipWithNext().all { (a,b) -> a.start+a.frames<=b.start })
             val closing=spans.takeLast(5)
+            assertEquals(listOf("acknowledge", "notice", "day", "over"),
+                closing.drop(1).map { it.clip.substringAfter("--") })
             assertEquals(listOf(2L,3L,6L,5L).map { it*GuidedMix.RATE },closing.zipWithNext().map { (a,b) -> b.start-a.start-a.frames })
-            assertEquals(4L*GuidedMix.RATE,timeline.frames-spans.last().start-spans.last().frames)
+            assertEquals(0L,timeline.frames-spans.last().start-spans.last().frames)
             assertTrue(GuidedPlan.validFor(plan,GuidedMeditations.first.id,timeline.durationMs))
             val paused=TimerSession(durationMs=timeline.durationMs,guidedAudioId=GuidedMeditations.first.id,guidedMixPlan=plan).start(1000).pause(2000)
             assertEquals(plan,paused.start(4000).guidedMixPlan)
         }
         val body=GuidedPlan.resolve(GuidedPlan.choose(guidedConfiguration(GuidedMeditations.bodyScan).copy(guidedPauseSeconds=0))!!)
-        assertEquals(BodyScanCatalog.sections.flatMap { it.openings+it.shared }.map { "body-scan/$it" },body.spans.map { it.clip })
+        assertEquals(GuidedPauses.henrySections(body.recording, false).flatMap { it.openings+it.shared }.map { "body-scan/$it" },body.spans.map { it.clip })
     }
     @Test fun olderSettingsAndBothOldPlanVersionsRemainReadable() {
         for(recording in listOf(GuidedMeditations.first,GuidedMeditations.bodyScan)) {
@@ -77,7 +79,7 @@ class GuidedPausesTest {
         assertEquals(initialTimerConfiguration().normalized(),initialTimerConfiguration().copy(guidedPauseSeconds=99).normalized())
         val config=guidedConfiguration(GuidedMeditations.bodyScan).copy(guidedPauseSeconds=26)
         val plan=GuidedPlan.choose(config)!!
-        listOf(plan.replace("guided-pauses-v3","unknown"),plan.replace("settle:0:0","settle:0:1"),
+        listOf(plan.replace("guided-pauses-v4","unknown"),plan.replace("settle:0:0","settle:0:1"),
             plan.replace("neck:0","neck:1"),plan.replace("ankles:0","belly:0"),plan.replace(";26;",";-1;")).forEach {
             assertFalse(GuidedPlan.validFor(it,config.guidedAudioId,config.durationMs))
         }
@@ -89,7 +91,7 @@ class GuidedPausesTest {
         assertEquals(28,GuidedPauses.count(id))
         assertEquals(10,GuidedPauses.forMinutes(id,10))
         assertEquals(19,GuidedPauses.migrateSeconds(id,26))
-        assertTrue(abs(600_000L-GuidedPauses.durationMs(id,10))<1_000L)
+        assertEquals(595_580L,GuidedPauses.durationMs(id,10))
         for(minutes in listOf(10,14)) {
             val timeline=GuidedPlan.resolve(GuidedPlan.choose(guidedConfiguration(GuidedMeditations.bodyScan)
                 .copy(guidedPauseSeconds=GuidedPauses.forMinutes(id,minutes)))!!)

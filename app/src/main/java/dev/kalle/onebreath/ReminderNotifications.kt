@@ -27,10 +27,15 @@ object ReminderNotifications {
             })
     }
 
-    fun allowed(context: Context): Boolean {
+    fun appAllowed(context: Context): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         return (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            manager.areNotificationsEnabled()
+    }
+
+    fun allowed(context: Context): Boolean {
+        return appAllowed(context) && context.getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun alarm(context: Context, at: Long = 0) = PendingIntent.getBroadcast(context, 41,
@@ -90,20 +95,15 @@ object ReminderNotifications {
         if (expected == 0L || expected != store.preferences.getLong(NEXT_ALARM, 0) || now.toEpochMilli() < expected) return
         val last = store.history.value.filter { it.key <= today && it.value.completedSessions > 0 }.keys.maxOrNull()
         val since = store.reminderSince
-        val due = store.reminders.value.filter { rule ->
-            val at = store.preferences.getLong("reminder_next:${rule.id}", 0)
-            rule.enabled && at > 0 && at <= now.toEpochMilli()
-        }
         // Persist consumption before posting. Process death/repeated broadcasts cannot replay it.
         val editor = store.preferences.edit()
-        val eligible = due.filter { rule ->
+        val eligible = store.reminders.value.filter { rule ->
             val at = store.preferences.getLong("reminder_next:${rule.id}", 0)
-            val date = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
-            date == today && considered(store, rule.id) != today && reminderEligible(rule, today, last, since)
-        }
-        due.forEach { rule ->
-            editor.putString("reminder_considered:${rule.id}", today.toString())
-            editor.putLong("reminder_next:${rule.id}", nextReminderTime(rule, now, zone, today).toEpochMilli())
+            if (!rule.enabled || at <= 0 || at > now.toEpochMilli()) return@filter false
+            val delivery = rule.delivery(Instant.ofEpochMilli(at), now, zone, considered(store, rule.id))
+            editor.putString("reminder_considered:${rule.id}", delivery.considered.toString())
+            editor.putLong("reminder_next:${rule.id}", delivery.next.toEpochMilli())
+            delivery.dueToday && reminderEligible(rule, today, last, since)
         }
         if (!editor.commit()) return
         reconcile(context)

@@ -124,7 +124,7 @@ class SettingsChecks(private val runner: Instrumentation) {
         check("task setting applies immediately") { store.taskUnlock.value[app.packageName] == true }
         screenshot("settings-app-normal")
         back()
-        tap("Chrome settings"); tap("Usage limits"); tap("5 opens per day, 1 minutes")
+        tap("Chrome settings"); tap("Usage limits"); tap("5 opens per day, 1 minute")
         back()
         check("per-app settings retain both independent pairs on Back") {
             val restored = BreathStore(context)

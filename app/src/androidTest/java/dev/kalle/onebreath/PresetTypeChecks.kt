@@ -42,7 +42,7 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         Thread.sleep(400)
     }
     private fun menu() {
-        val name = store.presets.value.firstOrNull { it.id == store.editingPreset.value }?.name ?: "NEW MEDITATION"
+        val name = store.expectedMenuTitle()
         tap("Meditation presets, $name")
     }
     private fun back() { shell("input keyevent KEYCODE_BACK"); Thread.sleep(500) }
@@ -66,6 +66,90 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         }))
         Thread.sleep(200)
     }
+    fun runExport(): String {
+        require(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        for(sound in ChimeSound.entries) {
+            val pcm = context.chimePcm(sound)
+            check("decoded ${sound.key}") {
+                if(sound == ChimeSound.OFF) pcm.isEmpty() else {
+                    val header = context.resources.openRawResource(sound.resource!!).use { input ->
+                        ByteArray(42).also { java.io.DataInputStream(input).readFully(it) }
+                    }
+                    pcm.any { it.toInt() != 0 } && (header.decodeToString(0,4) != "fLaC" ||
+                        java.security.MessageDigest.getInstance("MD5").digest(pcm).contentEquals(header.copyOfRange(26,42)))
+                }
+            }
+        }
+        val destination = File(context.getExternalFilesDir(null), "export")
+        destination.mkdirs()
+        fun cursors() = store.preferences.all.filterKeys { it.startsWith("last_index:") || it.startsWith("last_sound:") }
+        val before = cursors()
+        val history = store.history.value
+        fun render(name: String): File {
+            val audio = MeditationAudio.capture(store)
+            val file = File(destination, "$name.wav")
+            kotlinx.coroutines.runBlocking {
+                file.outputStream().buffered().use { out ->
+                    audio.render(out, context::chimePcm) { timeline, stream ->
+                        GuidedWav.writePcm(context, timeline, stream)
+                    }
+                }
+            }
+            return file
+        }
+        val timerFile = render("timer")
+        check("timer export leaves live cursors untouched") { before == cursors() }
+        val boundary = context.chimePcm(ChimeSound.DOUBLE)
+        check("timer includes complete ending") { timerFile.length() == 44L + BELL_RATE * 1200 + boundary.size }
+        main { store.loadPreset("together"); store.guidedPauseSeconds(17) }
+        val plan = GuidedPlan.choose(store.currentConfiguration())!!
+        val timeline = GuidedPlan.resolve(plan)
+        main { store.session(TimerSession(durationMs = timeline.durationMs, status = TimerStatus.PAUSED,
+            guidedAudioId = "together", guidedMixPlan = plan, remainingMs = 30_000)) }
+        val paused = store.timer.value
+        val guidedFile = render("guided")
+        val cached = kotlinx.coroutines.runBlocking { GuidedWav.create(context, plan) }
+        val identical = java.io.RandomAccessFile(guidedFile, "r").use { wav ->
+            wav.seek(44L + boundary.size * 2)
+            cached.inputStream().use { input ->
+                require(input.skip(44) == 44L)
+                val a = ByteArray(65536)
+                val b = ByteArray(65536)
+                while(true) {
+                    val count = input.read(a)
+                    if(count < 0) break
+                    wav.readFully(b,0,count)
+                    require(a.contentEquals(b))
+                }
+            }
+            wav.filePointer + boundary.size * 2 == wav.length()
+        }
+        check("paused export contains same full PCM plus both bells") { identical }
+        check("export keeps session, cue cursor and history") { paused == store.timer.value && history == store.history.value &&
+            before == cursors() }
+        main { store.loadPreset("guided-meditation") }
+        runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        tap("Meditate")
+        openTime()
+        screenshot("audio-placement")
+        tap("Download meditation audio")
+        waitFor("document picker") { ui.rootInActiveWindow?.packageName?.toString()?.contains("documentsui") == true }
+        screenshot("audio-destination")
+        back()
+        check("file picker cancel keeps the sheet and configuration") {
+            node("Download meditation audio") != null && store.editingPreset.value == "guided-meditation"
+        }
+        tap("Download meditation audio")
+        waitFor("document save button") { node("SAVE") != null || node("Save") != null }
+        tap(if(node("SAVE") != null) "SAVE" else "Save")
+        val export = (context.applicationContext as BreathApplication).export
+        check("document provider wrote guided WAV") {
+            node("Download meditation audio") != null && !export.status.value.busy && export.status.value.error == null &&
+                shell("ls -l /sdcard/Download/").contains("Breath.wav")
+        }
+        return "$passed audio checks passed"
+    }
+
     fun runStudio(): String {
         require(Build.HARDWARE in setOf("ranchu", "goldfish"))
         // SHA-256 of each delivered full WAV, including authored pauses and exact sound placements.
@@ -101,7 +185,7 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         tap("Meditate")
         check("six starter presets") { store.presets.value.map { it.name } ==
-            listOf("Default", "Breath", "Body Scan", "Vision", "Sound", "Together") }
+            listOf("Default", "Breath", "Body Scan", "Vision", "Sound", "Split attention", "One at a Time") }
         menu()
         screenshot("studio-presets")
         tap("Load preset Breath")
@@ -109,16 +193,15 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         tap("Voice for Breath, Glen")
         check("only two narrators") { node("Choose voice Henry") != null && node("Choose voice Henry Mixed") == null }
         tap("Choose voice Henry")
-        tap("Meditation type, Guided Breath")
+        tap("Meditation type, Breath")
         screenshot("studio-types")
-        tap("Choose type Guided Body Scan")
-        check("Henry still available for body") { node("Voice for Breath, Henry") != null }
-        tap("Meditation type, Guided Body Scan")
-        tap("Choose type Guided Sound")
-        check("Sound uses Glen with no redundant menu") { store.guidedAudioId.value == "sound" && node("Voice for Breath, Glen") == null }
+        tap("Choose type Body Scan")
+        check("Henry still available for body") { node("Voice for Body Scan, Henry") != null }
+        tap("Meditation type, Body Scan")
+        tap("Choose type Sound")
+        check("Sound uses Glen with no redundant menu") { store.guidedAudioId.value == "sound" && node("Voice for Sound, Glen") == null }
         tap("Close settings sheet")
         menu()
-        tap("Reset Breath to saved setup")
         tap("Load preset Sound")
         openTime()
         screenshot("studio-sound")
@@ -167,34 +250,32 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         tap("Close settings sheet")
         waitFor("return to time popup") { node("Meditation type, Chimes") != null }
         check("closing chimes returns to same timer settings") { node("Rename preset Default") != null }
-        tap("Meditation type, Chimes"); screenshot("preset-types-choices"); tap("Choose type Guided Breath")
+        tap("Meditation type, Chimes"); screenshot("preset-types-choices"); tap("Choose type Breath")
         check("starter ID changes to guided without changing saved baseline") {
-            store.editingPreset.value == "default-timer" && GuidedMeditations.isBreath(store.guidedAudioId.value) &&
+            store.editingPreset.value == null && GuidedMeditations.isBreath(store.guidedAudioId.value) &&
                 store.presets.value.first { it.id == "default-timer" }.configuration == saved && store.timer.value.status == TimerStatus.IDLE
         }
-        check("guided type swaps wheel and voice in same popup") { node("Guided pause seconds wheel") != null && node("Voice for Default, Glen") != null }
-        tap("Voice for Default, Glen"); tap("Choose voice Henry")
+        check("Breath shows paired controls and voice in same popup") {
+            node("Average pause") != null && node("Amount of guidance") != null && node("Voice for Breath, Glen") != null
+        }
+        tap("Voice for Breath, Glen"); tap("Choose voice Henry")
         check("voice is a current setting independent of starter identity") { GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.HENRY }
         screenshot("preset-types-breath")
-        tap("Meditation type, Guided Breath"); tap("Choose type Guided Body Scan")
-        check("body scan retains Henry") { GuidedMeditations.isBodyScan(store.guidedAudioId.value) && node("Voice for Default, Henry") != null }
-        tap("Voice for Default, Henry")
+        tap("Meditation type, Breath"); tap("Choose type Body Scan")
+        check("body scan retains Henry") { GuidedMeditations.isBodyScan(store.guidedAudioId.value) && node("Voice for Body Scan, Henry") != null }
+        tap("Voice for Body Scan, Henry")
         check("body scan does not offer mixed narration") { node("Choose voice Henry Mixed") == null }
         tap("Choose voice Glen"); screenshot("preset-types-body")
         val body = store.currentConfiguration()
         tap("Close settings sheet"); menu()
-        check("preset menu no longer contains voice choices") { node("Voice for Default, Glen") == null && node("Choose voice Glen") == null }
-        tap("New meditation from current setup")
-        val copy = store.editingPreset.value!!
-        check("plus still copies complete current into both versions") { store.presets.value.first { it.id == copy }.let { it.current == body && it.configuration == body } }
+        check("preset menu no longer contains voice choices") { node("Voice for Breath, Glen") == null && node("Choose voice Glen") == null }
+        tap("Save as new preset"); text("Evening"); tap("Save")
+        check("saved copy contains current type, voice and pause") { store.presets.value.last().configuration == body }
         menu(); tap("Load preset Default")
-        check("switching returns type and voice edits") { store.currentConfiguration() == body }
-        menu(); tap("Reset Default to saved setup")
-        check("reset restores full saved timer") { store.currentConfiguration() == saved }
-        tap("Load preset NEW MEDITATION"); menu(); tap("Save current setup for NEW MEDITATION")
-        main { store.meditationType(MeditationType.CHIMES) }
-        tap("Reset NEW MEDITATION to saved setup")
-        check("save and reset include type voice and pause") { store.currentConfiguration() == body }
+        check("loading returns to saved timer") { store.currentConfiguration() == saved }
+        menu(); tap("Load preset Evening")
+        check("loading copy keeps complete setup") { store.currentConfiguration() == body }
+        menu()
         tap("Rename preset Breath"); tap("Delete preset Breath")
         check("starter deletion requires explicit confirmation") { store.presets.value.any { it.id == "guided-meditation" } && node("Keep") != null }
         tap("Keep")
@@ -204,7 +285,7 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         check("reconstruction never recreates deleted starter") { BreathStore(context).presets.value.none { it.id == "guided-meditation" } }
         tap("Undo deletion of Breath")
         check("undo restores starter at original position with both versions") { store.presets.value[1].id == "guided-meditation" }
-        tap("Load preset NEW MEDITATION")
+        tap("Load preset Evening")
         val completions = store.history.value.values.sumOf { it.sessions }
         main { store.session(store.readySession().copy(status = TimerStatus.PAUSED)); store.meditationType(MeditationType.CHIMES) }
         check("type edit replaces paused checkpoint without completion or play") { store.timer.value.status == TimerStatus.IDLE && store.history.value.values.sumOf { it.sessions } == completions }
@@ -212,15 +293,15 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         main { store.presets.value.map { it.id }.forEach(store::removePreset) }
         check("every preset can be deleted while controls remain intact") { store.presets.value.isEmpty() && store.editingPreset.value == null && store.currentConfiguration() == emptySetup }
         check("empty library and working setup survive reconstruction") { BreathStore(context).let { it.presets.value.isEmpty() && it.editingPreset.value == null && it.currentConfiguration() == emptySetup } }
-        openTime(); tap("Meditation type, Chimes"); tap("Choose type Guided Breath")
+        openTime(); tap("Meditation type, Chimes"); tap("Choose type Breath")
         check("empty library can recreate guided practice using type") { GuidedMeditations.isBreath(store.guidedAudioId.value) && store.presets.value.isEmpty() }
-        tap("Close settings sheet"); menu(); tap("New meditation from current setup")
-        check("plus can rebuild library after deleting everything") { store.presets.value.single().current.guidedAudioId == store.guidedAudioId.value }
+        tap("Close settings sheet"); menu(); tap("Save as new preset"); text("Quiet"); tap("Save")
+        check("save can rebuild library after deleting everything") { store.presets.value.single().current.guidedAudioId == store.guidedAudioId.value }
         // Actual keyboard + small display checks use the live rendered editor.
         shell("settings put secure show_ime_with_hard_keyboard 1")
         shell("wm size 864x1536"); shell("wm density 384"); shell("settings put system font_scale 1.3"); Thread.sleep(1200)
         openTime(); screenshot("preset-types-compact")
-        tap("Rename preset NEW MEDITATION"); text("A long quiet practice for the evening")
+        tap("Rename preset Quiet"); text("A long quiet practice for the evening")
         waitFor("keyboard visible") { shell("dumpsys input_method").contains("mInputShown=true") }
         screenshot("preset-types-keyboard")
         shell("input keyevent KEYCODE_ENTER"); Thread.sleep(400)

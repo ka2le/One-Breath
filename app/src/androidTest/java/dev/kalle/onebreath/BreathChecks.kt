@@ -10,6 +10,11 @@ import android.view.*
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.FileInputStream
 
+internal fun AudioManager.isChimePlaying() = activePlaybackConfigurations.any {
+    it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA &&
+        it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_SONIFICATION
+}
+
 /** Emulator-only integration runner. Does not require test-only hooks in the app. */
 class BreathChecks : Instrumentation() {
     private val automation by lazy { getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) }
@@ -33,6 +38,7 @@ class BreathChecks : Instrumentation() {
     private var linkedOnly = false
     private var linkedLayout = false
     private var reviewOnly = false
+    private var clockControls = false
     private var guidedOnly = false
     private var guidedCompact = false
     private var contextOnly = false
@@ -40,10 +46,12 @@ class BreathChecks : Instrumentation() {
     private var glenVoices = false
     private var presetKeyboard = false
     private var presetMenu = false
+    private var exportAudio = false
     private var studio = false
     private var presetTypes = false
     private var guidedPauses = false
     override fun onCreate(arguments: Bundle?) {
+        exportAudio = arguments?.getString("checks") == "export_audio"
         studio = arguments?.getString("checks") == "studio"
         presetTypes = arguments?.getString("checks") == "preset_types"
         glenVoices = arguments?.getString("checks") == "glen_voices"
@@ -53,6 +61,7 @@ class BreathChecks : Instrumentation() {
         guidedLibrary = arguments?.getString("checks") == "guided_library"
         contextOnly = arguments?.getString("checks") == "context"
         reviewOnly = arguments?.getString("checks") == "review"
+        clockControls = arguments?.getString("checks") == "clock_controls"
         guidedCompact = arguments?.getString("checks") == "guided_compact"
         guidedOnly = guidedCompact || arguments?.getString("checks") == "guided"
         chimesOnly = arguments?.getString("checks") == "chimes"
@@ -76,7 +85,9 @@ class BreathChecks : Instrumentation() {
         var resultCode=Activity.RESULT_OK
         var resultText=""
         try {
-            if (studio) {
+            if (exportAudio) {
+                resultText = PresetTypeChecks(this).runExport()
+            } else if (studio) {
                 resultText = PresetTypeChecks(this).runStudio()
             } else if (presetTypes) {
                 resultText = PresetTypeChecks(this).run()
@@ -92,6 +103,8 @@ class BreathChecks : Instrumentation() {
                 resultText = GuidedLibraryChecks(this).run()
             } else if (contextOnly) {
                 resultText = ContextChecks(this).run()
+            } else if (clockControls) {
+                resultText = ReviewChecks(this).runClockControls()
             } else if (reviewOnly) {
                 resultText = ReviewChecks(this).run()
             } else if (linkedOnly) {
@@ -213,17 +226,17 @@ class BreathChecks : Instrumentation() {
             fun bounds(label: String)=Rect().also {node(label)!!.getBoundsInScreen(it)}
             check("opens wheel left of minutes wheel") {bounds("Daily opens wheel").right<=bounds("Unlock minutes wheel").left}
             check("Remove at top right") {bounds("Remove").bottom<bounds("Daily opens wheel").top && bounds("Remove").centerX()>bounds("Daily opens wheel").centerX()}
-            check("presets ordered 5/1, 10/10, 4/20") {bounds("5 opens per day, 1 minutes").left<bounds("10 opens per day, 10 minutes").left && bounds("10 opens per day, 10 minutes").left<bounds("4 opens per day, 20 minutes").left}
+            check("presets ordered 5/1, 10/10, 4/20") {bounds("5 opens per day, 1 minute").left<bounds("10 opens per day, 10 minutes").left && bounds("10 opens per day, 10 minutes").left<bounds("4 opens per day, 20 minutes").left}
             check("both app wheels visible together") {node("Unlock minutes wheel")!=null && node("Daily opens wheel")!=null}
             check("task unlock defaults off") {store.taskUnlock.value[browserPackage]!=true}
-            tap("5 opens per day, 1 minutes")
+            tap("5 opens per day, 1 minute")
             tap("Task unlock")
             tap("Close sheet")
             waitFor("paired preset saved") {node("Daily opens wheel")==null && store.usage(browserPackage).allowed==5 && store.unlockMinutes.value[browserPackage]==1}
             check("settings survive store recreation") {BreathStore(targetContext).usage(browserPackage).allowed==5 && BreathStore(targetContext).taskUnlock.value[browserPackage]==true}
             check("task setting is per app") {BreathStore(targetContext).taskUnlock.value["another.app"]!=true}
             tap("Chrome settings")
-            waitFor("settings restores both wheels") {node("Daily opens wheel")?.stateDescription?.toString()=="5 opens per day" && node("Unlock minutes wheel")?.stateDescription?.toString()=="1 minutes"}
+            waitFor("settings restores both wheels") {node("Daily opens wheel")?.stateDescription?.toString()=="5 opens per day" && node("Unlock minutes wheel")?.stateDescription?.toString()=="1 minute"}
             screenshot("app-unlock")
             tap("4 opens per day, 20 minutes")
             waitFor("preset centers both wheels") {node("Daily opens wheel")?.stateDescription?.toString()=="4 opens per day" && node("Unlock minutes wheel")?.stateDescription?.toString()=="20 minutes"}
@@ -306,14 +319,13 @@ class BreathChecks : Instrumentation() {
             tap("Start meditation")
             waitFor("service starts") { store.timer.value.status==TimerStatus.RUNNING }
             val audio=targetContext.getSystemService(AudioManager::class.java)
-            fun alarmPlaying()=audio.activePlaybackConfigurations.any {it.audioAttributes.usage==AudioAttributes.USAGE_ALARM}
-            waitFor("new meditation plays starting chime with intervals off") {alarmPlaying()}
+            waitFor("new meditation plays starting chime with intervals off") {audio.isChimePlaying()}
             val alarmVolume=audio.getStreamVolume(AudioManager.STREAM_ALARM)
             val musicVolume=audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            val louder=alarmVolume<audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            val louder=musicVolume<audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             shell("input keyevent ${if(louder) "KEYCODE_VOLUME_UP" else "KEYCODE_VOLUME_DOWN"}")
-            waitFor("Meditate volume buttons adjust alarm volume") {audio.getStreamVolume(AudioManager.STREAM_ALARM)!=alarmVolume}
-            check("Meditate volume buttons leave music volume alone") {audio.getStreamVolume(AudioManager.STREAM_MUSIC)==musicVolume}
+            waitFor("Meditate volume buttons adjust media volume") {audio.getStreamVolume(AudioManager.STREAM_MUSIC)!=musicVolume}
+            check("Meditate volume buttons leave alarm volume alone") {audio.getStreamVolume(AudioManager.STREAM_ALARM)==alarmVolume}
             screenshot("starting-chime-volume")
             shell("input keyevent ${if(louder) "KEYCODE_VOLUME_DOWN" else "KEYCODE_VOLUME_UP"}")
             // The system volume panel doesn't own Back; dismiss with an outside touch.
@@ -330,10 +342,10 @@ class BreathChecks : Instrumentation() {
             waitFor("UI resume") {store.timer.value.status==TimerStatus.RUNNING}
             Thread.sleep(800)
             check("resume keeps remainder") {store.timer.value.remainingMs<remaining}
-            check("resume does not replay starting chime") {!alarmPlaying()}
+            check("resume does not replay starting chime") {!audio.isChimePlaying()}
             launch()
             Thread.sleep(800)
-            check("reopening running session does not replay starting chime") {!alarmPlaying()}
+            check("reopening running session does not replay starting chime") {!audio.isChimePlaying()}
             tap("Stop meditation")
             waitFor("UI stop") {store.timer.value.status==TimerStatus.IDLE}
 
@@ -367,7 +379,7 @@ class BreathChecks : Instrumentation() {
             }
             waitFor("foreground session completes") {store.timer.value.status==TimerStatus.FINISHED}
             waitFor("foreground completion immediately shows ready timer") {node("Start meditation")!=null && node("Meditation duration 1:00")!=null && node("Reset timer")==null}
-            waitFor("completion bell plays while timer is ready") {alarmPlaying()}
+            waitFor("completion bell plays while timer is ready") {audio.isChimePlaying()}
             screenshot("meditation-ready-after-completion")
             tap("Start meditation")
             waitFor("ready timer starts a new full session directly") {store.timer.value.status==TimerStatus.RUNNING && store.timer.value.durationMs==60_000L}
@@ -1209,8 +1221,7 @@ class BreathChecks : Instrumentation() {
         val defaults=ChimeEvent.entries.associateWith(::defaultCue)
         val additions=listOf(ChimeSound.TEMPLE,ChimeSound.SINGING_BOWL,ChimeSound.SHIMMER)
         fun cueTap(label: String)=tap(label)
-        fun alarmPlaying()=targetContext.getSystemService(AudioManager::class.java).activePlaybackConfigurations
-            .any {it.audioAttributes.usage==AudioAttributes.USAGE_ALARM}
+        val audio=targetContext.getSystemService(AudioManager::class.java)
         fun vibrationRecords()=shell("dumpsys vibrator_manager").lineSequence()
             .filter {it.contains("usage: ALARM") && it.contains("dev.kalle.onebreath")}.toList()
         // Distinct event vibrations and a long interval replaced by the short end cue.
@@ -1221,18 +1232,18 @@ class BreathChecks : Instrumentation() {
                 ChimeEvent.END to ChimeCue(ChimeSound.WOOD,ChimeVibration.TRIPLE)))
             MeditationService.command(targetContext,MeditationService.START)
         }
-        waitFor("start supports vibration without sound") {vibrationRecords().any {it !in before} && !alarmPlaying()}
+        waitFor("start supports vibration without sound") {vibrationRecords().any {it !in before} && !audio.isChimePlaying()}
         runOnMainSync {
             store.session(TimerSession(durationMs=2400,intervalMs=1000).start(SystemClock.elapsedRealtime()))
             MeditationService.command(targetContext,MeditationService.RESUME)
         }
-        waitFor("selected gong rings at actual interval") {store.timer.value.lastChime>=1 && alarmPlaying()}
+        waitFor("selected gong rings at actual interval") {store.timer.value.lastChime>=1 && audio.isChimePlaying()}
         runOnMainSync {MeditationService.command(targetContext,MeditationService.RESUME)}
         Thread.sleep(300)
-        check("UI reconnection does not truncate interval gong") {alarmPlaying()}
+        check("UI reconnection does not truncate interval gong") {audio.isChimePlaying()}
         waitFor("end replaces overlapping interval") {store.timer.value.status==TimerStatus.FINISHED}
-        waitFor("end sound plays") {alarmPlaying()}
-        waitFor("short end cue finishes instead of lingering gong",5000) {!alarmPlaying()}
+        waitFor("end sound plays") {audio.isChimePlaying()}
+        waitFor("short end cue finishes instead of lingering gong",5000) {!audio.isChimePlaying()}
         // Android can publish the finished vibration record after audio cleanup.
         waitFor("start interval end deliver distinct vibration waveforms") {
             val records=vibrationRecords().filter {it !in before}.joinToString("\n")
@@ -1247,27 +1258,27 @@ class BreathChecks : Instrumentation() {
                 store.session(TimerSession(durationMs=800).start(SystemClock.elapsedRealtime()))
                 MeditationService.command(targetContext,MeditationService.RESUME)
             }
-            waitFor("long end gong starts") {store.timer.value.status==TimerStatus.FINISHED && alarmPlaying()}
+            waitFor("long end gong starts") {store.timer.value.status==TimerStatus.FINISHED && audio.isChimePlaying()}
         }
         finishWithGong()
         Thread.sleep(17_000)
-        check("gong end continues past its former sixteen-second duration") {alarmPlaying()}
-        waitFor("long gong finishes and cleans up",31000) {!alarmPlaying() && !shell("dumpsys activity services dev.kalle.onebreath").contains(".MeditationService")}
+        check("gong end continues past its former sixteen-second duration") {audio.isChimePlaying()}
+        waitFor("long gong finishes and cleans up",31000) {!audio.isChimePlaying() && !shell("dumpsys activity services dev.kalle.onebreath").contains(".MeditationService")}
         additions.forEach { sound ->
             runOnMainSync {
                 store.chimes(defaults + (ChimeEvent.END to ChimeCue(sound)))
                 store.session(TimerSession(durationMs=800).start(SystemClock.elapsedRealtime()))
                 MeditationService.command(targetContext,MeditationService.RESUME)
             }
-            waitFor("${sound.label} end starts") {store.timer.value.status==TimerStatus.FINISHED && alarmPlaying()}
+            waitFor("${sound.label} end starts") {store.timer.value.status==TimerStatus.FINISHED && audio.isChimePlaying()}
             Thread.sleep(18_000)
             check("${sound.label} tail still playing with timer wake lock released") {
-                alarmPlaying() && !shell("dumpsys power").lineSequence().any {
+                audio.isChimePlaying() && !shell("dumpsys power").lineSequence().any {
                     it.contains("PARTIAL_WAKE_LOCK") && it.contains("1Breath:meditation")
                 }
             }
             waitFor("${sound.label} natural completion cleans up service",18000) {
-                !alarmPlaying() && !shell("dumpsys activity services dev.kalle.onebreath").contains(".MeditationService")
+                !audio.isChimePlaying() && !shell("dumpsys activity services dev.kalle.onebreath").contains(".MeditationService")
             }
         }
         finishWithGong()
@@ -1276,14 +1287,14 @@ class BreathChecks : Instrumentation() {
         Thread.sleep(33_500)
         check("cancelled long-gong cleanup cannot stop new session") {store.timer.value.status==TimerStatus.RUNNING}
         cueTap("Pause meditation")
-        waitFor("pause cancels all cue playback") {store.timer.value.status==TimerStatus.PAUSED && !alarmPlaying()}
+        waitFor("pause cancels all cue playback") {store.timer.value.status==TimerStatus.PAUSED && !audio.isChimePlaying()}
         runOnMainSync {
             store.chimes(defaults.mapValues {ChimeCue(ChimeSound.OFF)})
             store.session(TimerSession(durationMs=600).start(SystemClock.elapsedRealtime()))
             MeditationService.command(targetContext,MeditationService.RESUME)
         }
         waitFor("silent end still completes and stops service") {
-            store.timer.value.status==TimerStatus.FINISHED && !alarmPlaying() &&
+            store.timer.value.status==TimerStatus.FINISHED && !audio.isChimePlaying() &&
                 !shell("dumpsys activity services dev.kalle.onebreath").contains(".MeditationService")
         }
         runOnMainSync {
@@ -1393,11 +1404,32 @@ class BreathChecks : Instrumentation() {
             }
             prefs.edit().clear().commit()
             val timed=BreathStore(isolated)
+            val today = java.time.LocalDate.now()
+            timed.enable(true)
+            timed.select(browserPackage)
+            timed.markBlockingDay(today)
+            timed.saveUsageTotals(mapOf(today to 0L))
             val now=SystemClock.elapsedRealtime()
             timed.session(TimerSession(durationMs=5000).start(now))
             timed.session(timed.timer.value.tick(now+1500).session,persist=false)
-            timed.saveUsageTotals(mapOf(java.time.LocalDate.now() to 1234L))
+            repeat(4) { timed.markBlockingDay(today) }
+            timed.saveUsageTotals(mapOf(today to -1L, today.plusDays(1) to 500L))
+            timed.saveUsageTotals(emptyMap())
+            check("unchanged monitoring and usage refreshes leave timer progress pending") {
+                prefs.getLong("remaining", -1) == 5000L && timed.history.value.values.sumOf { it.meditationMs } == 1500L
+            }
+            timed.markBlockingDay(today.minusDays(2))
+            check("new monitoring dates checkpoint pending meditation time alongside history") {
+                val saved = BreathStore(isolated)
+                saved.timer.value.remainingMs == 3500L && saved.history.value.values.sumOf { it.meditationMs } == 1500L &&
+                    (0L..2L).all { saved.history.value[today.minusDays(it)]?.blockingTracked == true }
+            }
+            timed.session(timed.timer.value.tick(now+1750).session,persist=false)
+            timed.saveUsageTotals(mapOf(today to 1234L))
             val restored=BreathStore(isolated)
+            check("changed usage total checkpoints the timer even on a previously dirty date") {
+                restored.timer.value.remainingMs == 3250L && restored.history.value[today]?.appUsageMs == 1234L
+            }
             restored.session(restored.timer.value.pause(now+2000))
             check("history and timer checkpoints restore without double counting") {restored.history.value.values.sumOf {it.meditationMs}==2000L}
             restored.session(restored.timer.value,persist=true)

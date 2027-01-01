@@ -5,6 +5,52 @@ import org.junit.Test
 import java.time.LocalDate
 
 class ReviewWorkflowTest {
+    @Test fun onlyMeditateChangesTheNextFreshLauncherTab() {
+        fun launch(saved: Boolean = false) =
+            MainTab.initial(normalLaunch = true, lastTabMeditate = saved, reminder = false)
+
+        assertEquals(MainTab.BLOCK, launch())
+        val reopened = launch(MainTab.MEDITATE.reopenMeditation)
+        assertEquals(MainTab.MEDITATE, reopened)
+        assertEquals(MainTab.MEDITATE, launch(reopened.reopenMeditation))
+        assertEquals(MainTab.BLOCK, launch(MainTab.HISTORY.reopenMeditation))
+        assertEquals(MainTab.BLOCK, launch(MainTab.BLOCK.reopenMeditation))
+    }
+
+    @Test fun notificationDestinationsTakePrecedenceOverTheLastTab() {
+        for (saved in listOf(false, true)) {
+            assertEquals(MainTab.MEDITATE, MainTab.initial(normalLaunch = false, lastTabMeditate = saved, reminder = true))
+            assertEquals(MainTab.BLOCK, MainTab.initial(normalLaunch = false, lastTabMeditate = saved, reminder = false))
+        }
+    }
+
+    @Test fun deletionAndUndoOnlyDisambiguateSameNamesWithDifferentTimes() {
+        val preview = GuidedPreview(1)
+        val name = "After school pickup Tuesday"
+        val ten = MeditationPreset("ten", name, configuration())
+        val one = MeditationPreset("one", name, configuration().copy(minutes = 1))
+        val unique = one.copy(name = "Thursday")
+        val deletion = PresetDeletion(ten, 1, preview.durationMs(ten.configuration))
+        val question = preview.deletionLabel(ten, listOf(one, ten, unique))
+        assertEquals("$name (10:00)", question)
+        assertEquals(question, preview.deletionLabel(deletion.preset, listOf(one, unique), targetMs = deletion.durationMs))
+        assertEquals(name, preview.deletionLabel(ten, listOf(ten, unique, ten.copy(id = "same-time"))))
+        assertEquals("Thursday", preview.deletionLabel(unique, listOf(one, ten)))
+        assertEquals("Thursday (10:00)", preview.deletionLabel(ten, listOf(ten, unique), label = "Thursday"))
+    }
+
+    @Test fun undoKeepsTheConfirmedGuidedDurationAcrossNewPreviews() {
+        // Full-length Glen sessions compensate for varying takes. Shortened routes can vary.
+        val guided = MeditationPreset("guide", "Morning", guidedConfiguration(GuidedMeditations.first)
+            .copy(guidanceSections = 5, guidedPauseSeconds = 54).normalized())
+        val other = MeditationPreset("timer", "Morning", configuration().copy(minutes = 1))
+        val confirmed = GuidedPreview(1).durationMs(guided.configuration)
+        val later = (2..100).asSequence().map { GuidedPreview(it) }.first {
+            timeLabel(it.durationMs(guided.configuration)) != timeLabel(confirmed)
+        }
+        assertEquals("Morning (${timeLabel(confirmed)})", later.deletionLabel(guided, listOf(other), targetMs = confirmed))
+    }
+
     @Test fun undoRestoresExactSnapshotAndPositionWithoutOverwritingOtherEdits() {
         val snapshot = MeditationPreset("deleted", "Sit", configuration())
         val first = snapshot.copy(id="first")

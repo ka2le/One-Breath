@@ -86,7 +86,8 @@ class GuidedPcmTest {
                 assertEquals(0,pcm.last().toInt()); assertEquals(0,pcm[pcm.lastIndex-1].toInt())
                 end=span.start+span.frames
             }
-            assertEquals(4L*GuidedMix.RATE,timeline.frames-end)
+            assertEquals("body-scan/finish-expanded--over", timeline.spans.last().clip)
+            assertEquals(timeline.frames, end)
         }
     }
 }

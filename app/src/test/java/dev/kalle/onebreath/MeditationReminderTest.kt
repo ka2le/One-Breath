@@ -7,6 +7,46 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class MeditationReminderTest {
+    @Test fun notificationRecoverySeparatesRuntimeAppAndChannel() {
+        assertEquals(NotificationRoute.REQUEST, reminderNotificationRoute(true, false, false, false))
+        assertEquals(NotificationRoute.REQUEST, reminderNotificationRoute(true, false, true, true))
+        assertEquals(NotificationRoute.APP, reminderNotificationRoute(true, false, true, false))
+        assertEquals(NotificationRoute.APP, reminderNotificationRoute(false, false, false, false))
+        assertEquals(NotificationRoute.CHANNEL, reminderNotificationRoute(false, true, true, false))
+    }
+
+    @Test fun reminderUndoKeepsTheOriginalScheduleAndLaterSiblingEdits() {
+        val original = MeditationReminder("wed", 3, 7, 30, false, setOf(3))
+        val sibling = original.copy(id="other", enabled=true)
+        val removal = ReminderDeletion(original, 1, "2026-11-18")
+        val edited = sibling.copy(hour=8)
+        val first = MeditationReminder("first")
+        val restored = removal.restoreInto(listOf(first, edited))
+        assertEquals(listOf(first, original, edited), restored)
+        assertEquals(restored, removal.restoreInto(restored))
+        assertEquals(listOf(original), removal.restoreInto(emptyList()))
+    }
+
+    @Test fun delayedMondayAlarmLeavesTuesdayNightAvailableAndCannotReplay() {
+        val monday = Instant.parse("2026-11-16T22:59:00Z")
+        val afterMidnight = Instant.parse("2026-11-16T23:01:00Z")
+        val tuesday = Instant.parse("2026-11-17T22:59:00Z")
+        for (weekdays in listOf((1..7).toSet(), setOf(1, 2))) {
+            val late = rule.copy(hour = 23, minute = 59, weekdays = weekdays)
+            val delayed = late.delivery(monday, afterMidnight, zone, null)
+            assertFalse(delayed.dueToday)
+            assertEquals(today, delayed.considered)
+            assertEquals(tuesday, delayed.next)
+            assertEquals(delayed, late.delivery(monday, afterMidnight, zone, delayed.considered))
+            val onTime = late.delivery(tuesday, tuesday, zone, delayed.considered)
+            assertTrue(onTime.dueToday)
+            assertEquals(today.plusDays(1), onTime.considered)
+            val duplicate = late.delivery(tuesday, tuesday, zone, onTime.considered)
+            assertFalse(duplicate.dueToday)
+            assertEquals(onTime.next, duplicate.next)
+        }
+    }
+
     @Test fun malformedWeekdaysRecoverWithoutBreakingScheduling() {
         listOf(emptySet(), setOf(-1, 0, 8)).forEach {
             assertEquals((1..7).toSet(), normalizedReminderWeekdays(it))

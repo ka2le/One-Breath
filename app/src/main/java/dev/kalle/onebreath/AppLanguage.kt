@@ -51,7 +51,8 @@ internal fun LanguageChoice(modifier: Modifier = Modifier) {
             .clickable(role = Role.Button) { open = true },
             verticalAlignment = Alignment.CenterVertically) {
             Text(uiText("App language", "Appspråk"), Modifier.weight(1f).padding(end = 12.dp))
-            Text(if (swedish) "Svenska ▾" else "English ▾", color = MaterialTheme.colorScheme.primary)
+            Text(if (swedish) "Svenska" else "English", color = MaterialTheme.colorScheme.primary)
+            BreathIcon(Mark.DOWN, modifier = Modifier.padding(start = 6.dp).size(18.dp), color = Quiet)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Column(Modifier.selectableGroup()) {
@@ -111,16 +112,12 @@ internal fun enumText(english: String): String = if (!AppLanguage.swedish) engli
     "Limits" -> "Gränser"
     "App time" -> "Apptid"
     "Chimes" -> "Signaler"
-    "Guided Vision" -> "Guidad syn"
-    "Guided Sound" -> "Guidat ljud"
-    "Guided Together" -> "Guidad helhet"
     "Breath" -> "Andning"
     "Body Scan" -> "Kroppsskanning"
     "Vision" -> "Syn"
     "Sound" -> "Ljud"
-    "Together" -> "Helhet"
-    "Guided Breath" -> "Guidad andning"
-    "Guided Body Scan" -> "Guidad kroppsskanning"
+    "Split attention" -> "Delad uppmärksamhet"
+    "One at a Time" -> "En sak i taget"
     else -> english
 }
 

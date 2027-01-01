@@ -13,7 +13,7 @@ class StudioPracticeTest {
             guidedConfiguration(GuidedMeditations.first).normalized())
         val expanded = listOf(old).withStudioPresets()
         assertEquals(old, expanded.first())
-        assertEquals(listOf("Mine","Vision","Sound","Together"), expanded.map { it.name })
+        assertEquals(listOf("Mine","Vision","Sound","Split attention","One at a Time"), expanded.map { it.name })
         assertEquals(expanded, expanded.withStudioPresets())
         for (preset in expanded.drop(1)) {
             assertFalse(preset.changed)
@@ -45,7 +45,7 @@ class StudioPracticeTest {
                 assertTrue(GuidedPlan.validFor(plan, recording.id, t.durationMs))
                 assertTrue(t.spans.zipWithNext().all { (a,b) -> a.start + a.frames <= b.start })
                 val end = t.spans.last()
-                assertTrue(t.frames - end.start - end.frames > 0)
+                assertEquals(t.frames, end.start + end.frames)
                 if (recording == GuidedMeditations.glenBodyScan) {
                     val index = t.spans.indexOfFirst { "-S09-1" in it.clip }
                     val prior = t.spans[index-1]
@@ -62,7 +62,8 @@ class StudioPracticeTest {
             val plan = "studio-v1;" + id + ";" + practice.defaultSeconds + ";"
             assertTrue(GuidedPlan.validFor(plan + route, id, 600_000))
             for (bad in listOf(route.drop(1), route+"a", route.replaceRange(0,1,"c"),
-                    route.replaceRange(if (id=="vision") 1 else 2, if (id=="vision") 2 else 3,"b"))) {
+                    route.replaceRange(when(id) { "vision" -> 1; "one-at-a-time" -> 5; else -> 2 },
+                        when(id) { "vision" -> 2; "one-at-a-time" -> 6; else -> 3 },"b"))) {
                 assertFalse(GuidedPlan.validFor(plan + bad, id, 600_000))
             }
         }

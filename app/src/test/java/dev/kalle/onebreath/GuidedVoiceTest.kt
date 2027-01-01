@@ -81,8 +81,6 @@ class GuidedVoiceTest {
         val edited = original.edited(glen.withVoice(GuidedVoice.HENRY))
         assertEquals(glen, edited.configuration)
         assertEquals(GuidedVoice.HENRY, GuidedVoice.selected(edited.current))
-        assertEquals(original, edited.reset())
-        assertEquals(edited.current, edited.saved().configuration)
         val copy = emptyList<MeditationPreset>().savePreset("new", "NEW MEDITATION", edited.current).single()
         assertEquals(edited.current, copy.configuration)
         assertEquals(copy.current, copy.configuration)

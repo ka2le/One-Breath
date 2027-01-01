@@ -1,7 +1,6 @@
 package dev.kalle.onebreath
 
 import android.app.Instrumentation
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.graphics.Rect
 import android.os.Bundle
@@ -107,7 +106,7 @@ class QueueChecks(private val runner: Instrumentation) {
         }
         Thread.sleep(700)
     }
-    private fun playing() = context.getSystemService(AudioManager::class.java).activePlaybackConfigurations.any { it.audioAttributes.usage==AudioAttributes.USAGE_ALARM }
+    private fun playing() = context.getSystemService(AudioManager::class.java).isChimePlaying()
     fun runScroll(): String {
         main {
             store.enable(false); AppPauseService.reconcile(context); store.chimeEvent(ChimeEvent.START)

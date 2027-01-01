@@ -39,7 +39,7 @@ private data class QueueItem(val event: ChimeEvent, val index: Int)
 private data class QueueDrop(val event: ChimeEvent, val index: Int)
 
 @Composable
-fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boolean, onDismiss: () -> Unit,
+fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boolean, intervalEnabled: Boolean, onDismiss: () -> Unit,
     onEventChange: (ChimeEvent) -> Unit, onChange: (Map<ChimeEvent, ChimeCue>) -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -49,7 +49,12 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
     var view by rememberSaveable { mutableStateOf("queues") }
     var previewing by remember { mutableStateOf<String?>(null) }
     val latestCues by rememberUpdatedState(cues)
-    val change by rememberUpdatedState(onChange)
+    var removal by remember { mutableStateOf<ChimeRemoval?>(null) }
+    val change by rememberUpdatedState<(Map<ChimeEvent, ChimeCue>) -> Unit> { next ->
+        // Dropping a grip back in its original slot is not a queue edit.
+        if (next != latestCues) removal = null
+        onChange(next)
+    }
     val selectEvent by rememberUpdatedState(onEventChange)
     val scroll = rememberScrollState()
     val sections = remember { mutableStateMapOf<ChimeEvent, Rect>() }
@@ -78,7 +83,7 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
     fun backToList() { stopPreview(); view = "queues" }
     DisposableEffect(owner, activity) {
         val previous = activity?.volumeControlStream
-        activity?.volumeControlStream = AudioManager.STREAM_ALARM
+        activity?.volumeControlStream = AudioManager.STREAM_MUSIC
         val observer = LifecycleEventObserver { _, next -> if (next == Lifecycle.Event.ON_STOP) { stopPreview(); dragging = null } }
         owner.lifecycle.addObserver(observer)
         onDispose {
@@ -117,7 +122,21 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
             reveal = null
         }
     }
-    SettingsSheet(onDismissRequest=onDismiss) {
+    val undo = removal?.takeIf { it.remaining == cues && view == "queues" }
+    SettingsSheet(onDismissRequest=onDismiss, handleAction = if (undo == null) null else ({
+        TextButton(onClick = {
+            if (removal !== undo) return@TextButton
+            val restored = undo.restore(latestCues) ?: return@TextButton
+            stopPreview()
+            change(restored)
+            onEventChange(undo.event)
+            reveal = QueueItem(undo.event, undo.index)
+        }, enabled = dragging == null, contentPadding = PaddingValues(horizontal = 6.dp),
+            modifier = Modifier.height(48.dp).semantics {
+                contentDescription = uiText("Undo removal of ${undo.event.label} ${undo.step.description}, item ${undo.index + 1}",
+                    "Ångra borttagning av ${undo.event.label} ${undo.step.description}, plats ${undo.index + 1}")
+            }) { Text(uiText("Undo", "Ångra"), color = Sage) }
+    })) {
         BackHandler(view != "queues") { backToList() }
         Box(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal=16.dp).padding(bottom=12.dp)
             .onGloballyPositioned { viewport = Rect(it.positionInRoot(), it.size.toSize()) }) {
@@ -128,14 +147,14 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                             sections[section] = Rect(it.positionInRoot(), it.size.toSize())
                         }.padding(bottom=8.dp), verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth().heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
-                                Text(section.label, color=Paper, fontSize=16.sp, modifier=Modifier.weight(1f))
+                                Text(section.queueHeading(intervalEnabled), color=Paper, fontSize=16.sp, modifier=Modifier.weight(1f))
                                 IconAction(Mark.ADD, (if (AppLanguage.swedish) "Lägg till signal för ${section.label}" else "Add ${section.label} chime")) {
                                     stopPreview(); onEventChange(section); view="sounds"
                                 }
                             }
                             val queue = cues.getValue(section).entries
                             if (queue.isEmpty()) Box(Modifier.fillMaxWidth().height(48.dp)
-                                .border(1.dp, if(drop?.event==section) Sage else Line, RoundedCornerShape(14.dp))
+                                .border(1.dp, if(drop?.event==section) Sage else Line, RoundedCornerShape(16.dp))
                                 .semantics { contentDescription=(if (AppLanguage.swedish) "${section.label}, ljud av" else "${section.label} sound Off") }, contentAlignment=Alignment.Center) {
                                 BreathIcon(Mark.MUTE, color=Quiet)
                             }
@@ -146,15 +165,14 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
                                     .onGloballyPositioned { rows[item] = Rect(it.positionInRoot(), it.size.toSize()) }
                                     .graphicsLayer { alpha = if(dragging == item) .3f else 1f }
-                                    .background(Ink.copy(alpha=.4f), RoundedCornerShape(14.dp))
-                                    .border(1.dp,Line,RoundedCornerShape(14.dp))
+                                    .background(Well, RoundedCornerShape(16.dp))
                                     .semantics {
                                         contentDescription=(if (AppLanguage.swedish) "${section.label}, signal ${sound.description}, plats ${index+1}" else "${section.label} chime ${sound.description}, item ${index+1}")
                                         customActions = buildList {
-                                            if(index>0) add(CustomAccessibilityAction(uiText("Move earlier", "Flytta upp")) { stopPreview(); onChange(cues.moveChime(section,index,section,index-1)); true })
-                                            if(index<queue.lastIndex) add(CustomAccessibilityAction(uiText("Move later", "Flytta ned")) { stopPreview(); onChange(cues.moveChime(section,index,section,index+2)); true })
+                                            if(index>0) add(CustomAccessibilityAction(uiText("Move earlier", "Flytta upp")) { stopPreview(); change(cues.moveChime(section,index,section,index-1)); true })
+                                            if(index<queue.lastIndex) add(CustomAccessibilityAction(uiText("Move later", "Flytta ned")) { stopPreview(); change(cues.moveChime(section,index,section,index+2)); true })
                                             ChimeEvent.entries.filter { it!=section }.forEach { target ->
-                                                add(CustomAccessibilityAction((if (AppLanguage.swedish) "Flytta till ${target.label}" else "Move to ${target.label}")) { stopPreview(); onChange(cues.moveChime(section,index,target,cues.getValue(target).entries.size)); onEventChange(target); true })
+                                                add(CustomAccessibilityAction((if (AppLanguage.swedish) "Flytta till ${target.label}" else "Move to ${target.label}")) { stopPreview(); change(cues.moveChime(section,index,target,cues.getValue(target).entries.size)); onEventChange(target); true })
                                             }
                                         }
                                     }, verticalAlignment=Alignment.CenterVertically) {
@@ -176,7 +194,7 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                                                     dragging=null
                                                 })
                                         }, contentAlignment=Alignment.Center) { BreathIcon(Mark.DRAG,color=Quiet) }
-                                    if(sound.sound == ChimeSound.OFF) BreathIcon(Mark.VIBRATION, modifier=Modifier.size(18.dp).padding(end=4.dp), color=Quiet)
+                                    if(sound.sound == ChimeSound.OFF) BreathIcon(Mark.VIBRATION, modifier=Modifier.padding(end=8.dp).size(20.dp), color=Quiet)
                                     Text(sound.label, Modifier.weight(1f).padding(vertical=8.dp), fontSize=14.sp)
                                     val key="queue:${section.key}:$index"
                                     IconButton(onClick={onEventChange(section); preview(key,ChimeCue(sound))}, enabled=!running, modifier=Modifier.size(48.dp)
@@ -184,7 +202,11 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                                         BreathIcon(if(previewing==key) Mark.STOP else Mark.PLAY, color=if(running) Quiet.copy(alpha=.35f) else Quiet)
                                     }
                                     IconAction(Mark.CLOSE,(if (AppLanguage.swedish) "Ta bort ${section.label} ${sound.description} ${index+1}" else "Remove ${section.label} ${sound.description} ${index+1}")) {
-                                        stopPreview(); onChange(cues+(section to cues.getValue(section).removeStep(index))); onEventChange(section)
+                                        stopPreview()
+                                        val removed = ChimeRemoval(cues, section, index)
+                                        removal = removed
+                                        onChange(removed.remaining)
+                                        onEventChange(section)
                                     }
                                 }
                             }
@@ -212,11 +234,11 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                         choices.forEach { step ->
                             val type=if(step.sound==ChimeSound.OFF) "vibration" else uiText("sound", "ljud")
                             val previewKey="option:${step.key}"
-                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Ink.copy(alpha=.4f)).border(1.dp,Line,RoundedCornerShape(14.dp)), verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
+                                .background(Well), verticalAlignment=Alignment.CenterVertically) {
                                 Row(Modifier.weight(1f).heightIn(min=48.dp).clickable {
                                     stopPreview(); reveal=QueueItem(event,cues.getValue(event).entries.size)
-                                    onChange(cues+(event to cues.getValue(event).addStep(step))); view="queues"
+                                    change(cues+(event to cues.getValue(event).addStep(step))); view="queues"
                                 }.semantics { contentDescription=(if (AppLanguage.swedish) "Lägg till ${step.description} i ${event.label}" else "Add ${step.description} to ${event.label}") }.padding(horizontal=12.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     if(step.sound==ChimeSound.OFF) BreathIcon(Mark.VIBRATION,color=Quiet)
@@ -233,9 +255,10 @@ fun ChimePicker(cues: Map<ChimeEvent, ChimeCue>, event: ChimeEvent, running: Boo
                 }
             }
             if(dragging!=null) Surface(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0,(pointer.y-dragAnchor-viewport.top).toInt()) }
-                .height(with(density) { dragHeight.toDp() }), shape=RoundedCornerShape(14.dp), color=Panel,
+                .height(with(density) { dragHeight.toDp() }), shape=RoundedCornerShape(16.dp), color=Panel,
                 border=BorderStroke(1.dp,Sage), shadowElevation=8.dp) {
-                Row(Modifier.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                // The grip stays exactly where it was in the row.
+                Row(Modifier.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     BreathIcon(Mark.DRAG,color=Sage); Text(dragSound.label,fontSize=14.sp,color=Sage)
                 }
             }

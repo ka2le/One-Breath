@@ -44,8 +44,13 @@ class GlenVoiceChecks(private val runner: Instrumentation) {
         require(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {"Cannot tap $text"}
         Thread.sleep(500)
     }
-    private fun menu() = tap("Meditation presets, ${store.presets.value.first { it.id == store.editingPreset.value }.name}")
-    private fun voice() = tap("Voice for ${store.presets.value.first { it.id == store.editingPreset.value }.name}, ${GuidedVoice.selected(store.currentConfiguration()).label}")
+    private fun menu() = tap("Meditation presets, ${store.expectedMenuTitle()}")
+    private fun openTime() {
+        val session = store.timer.value
+        val time = if(session.status == TimerStatus.PAUSED) session.remainingMs else store.currentConfiguration().durationMs
+        tap("Meditation duration ${timeLabel(time)}")
+    }
+    private fun voice() = tap("Voice for Breath, ${GuidedVoice.selected(store.currentConfiguration()).label}")
     private fun screenshot(name: String) {
         Thread.sleep(2500)
         val bitmap = ui.takeScreenshot() ?: error("Screenshot unavailable")
@@ -88,11 +93,11 @@ class GlenVoiceChecks(private val runner: Instrumentation) {
             .putString("status","PAUSED").putString("session_audio",old.guidedAudioId)
             .putString("session_mix_plan",GuidedPlan.choose(old)).putLong("total",old.durationMs).putLong("remaining",300000).commit()
         main { store.enable(false) }
-        check("base saved default upgrades to Glen with stable preset ID") { store.editingPreset.value == "guided-meditation" && store.presets.value.first { it.id == "guided-meditation" }.configuration.guidedAudioId == "breath-glen-a" }
+        check("base saved default upgrades to Glen with stable preset ID") { store.editingPreset.value == null && store.presets.value.first { it.id == "guided-meditation" }.configuration.guidedAudioId == "breath-glen-a" }
         check("legacy paused Henry remains correctly selected until deliberate voice change") { store.guidedAudioId.value == GuidedMeditations.first.id && store.timer.value.status == TimerStatus.PAUSED }
         check("custom Henry copy stays Henry") { store.presets.value.first { it.id == "old-copy" }.current.guidedAudioId == GuidedMeditations.first.id }
         runner.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        tap("Meditate"); menu(); voice()
+        tap("Meditate"); openTime(); voice()
         check("both voice choices are available") { GuidedVoice.entries.all { node("Choose voice ${it.label}") != null } }
         tap("Choose voice Glen"); voice()
         check("Glen replaces a migrated Henry checkpoint without playback") { store.guidedAudioId.value == "breath-glen-a" && store.timer.value.status == TimerStatus.IDLE }
@@ -100,20 +105,19 @@ class GlenVoiceChecks(private val runner: Instrumentation) {
         tap("Choose voice Henry")
         check("Henry selection is ready for Play") { store.guidedAudioId.value == GuidedMeditations.first.id && store.timer.value.status == TimerStatus.IDLE }
         check("voice edit leaves saved baseline Glen") { GuidedVoice.selected(store.presets.value.first { it.id == "guided-meditation" }.configuration) == GuidedVoice.GLEN }
-        tap("Load preset Breath")
+        tap("Close settings sheet")
         check("main timer has no separate Mix it up control") { node("Mix it up") == null }
         val count = completions()
         main { MeditationService.command(context,MeditationService.START) }
         waitFor("Henry media progresses") { store.timer.value.status == TimerStatus.RUNNING && !store.timer.value.waitingForAudio && store.timer.value.remainingMs < store.timer.value.durationMs-500 }
         val henryPlan = store.timer.value.guidedMixPlan!!
         check("Henry session uses Henry phrase folder") { GuidedPlan.resolve(henryPlan).spans.all { it.clip.startsWith("breath/") } }
-        menu(); voice(); tap("Choose voice Glen")
-        check("voice switches directly from running to ready") { store.guidedAudioId.value == "breath-glen-a" && store.timer.value.status == TimerStatus.IDLE }
+        menu(); tap("Load preset Breath")
+        check("loading a saved voice switches from running to ready") { store.guidedAudioId.value == "breath-glen-a" && store.timer.value.status == TimerStatus.IDLE }
         check("voice switch does not fabricate completion") { completions() == count }
         val plan = GuidedPlan.choose(store.currentConfiguration())!!
         check("Glen assembly copies all delivered PCM and every silence") { verifyGlenPcm(plan) }
-        check("Glen plan identifies a distinct voice") { plan != henryPlan && GuidedPlan.resolve(plan).spans.all { it.clip.startsWith("breath-glen-a/") } }
-        tap("Load preset Breath")
+        check("Glen plan identifies a distinct voice") { plan != henryPlan && GuidedPlan.resolve(plan).spans.all { it.clip.startsWith("studio/breath-") } }
         main { MeditationService.command(context,MeditationService.START) }
         waitFor("Glen media progresses") { store.timer.value.status == TimerStatus.RUNNING && !store.timer.value.waitingForAudio && store.timer.value.remainingMs < store.timer.value.durationMs-500 }
         val playing = store.timer.value.guidedMixPlan
@@ -127,27 +131,34 @@ class GlenVoiceChecks(private val runner: Instrumentation) {
         check("Glen resume keeps exact voice and plan") { store.timer.value.guidedMixPlan == playing && completions() == count }
         main { MeditationService.command(context,MeditationService.STOP) }
         waitFor("ready") { store.timer.value.status == TimerStatus.IDLE }
-        menu(); voice(); tap("Choose voice Henry")
-        tap("Save current setup for Breath")
-        voice(); tap("Choose voice Glen")
-        tap("Reset Breath to saved setup")
-        check("save and reset include complete voice choice") { GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.HENRY }
-        voice(); tap("Choose voice Glen")
-        tap("New meditation from current setup")
+        openTime(); voice(); tap("Choose voice Henry"); tap("Close settings sheet")
+        main { store.saveCurrentPreset("Henry copy") }
         val copied = store.editingPreset.value!!
-        check("new meditation copies Glen into both versions") { store.presets.value.first { it.id == copied }.let { it.current.guidedAudioId == "breath-glen-a" && it.current == it.configuration } }
+        menu(); tap("Load preset Breath")
+        check("loaded baseline still uses Glen") { GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.GLEN }
+        menu()
+        if(node("Load preset Henry copy") == null) {
+            // The migrated library has more rows than fit in the dropdown.
+            val bounds = android.graphics.Rect()
+            requireNotNull(node("Load preset Sound")).getBoundsInScreen(bounds)
+            shell("input swipe ${bounds.centerX()} ${bounds.centerY()} ${bounds.centerX()} ${bounds.centerY()/2} 400")
+            Thread.sleep(500)
+        }
+        tap("Load preset Henry copy")
+        check("new preset includes complete voice choice") { GuidedVoice.selected(store.currentConfiguration()) == GuidedVoice.HENRY }
         main { store.removePreset(copied) }
-        check("deleting Glen copy returns to Breath base") { store.editingPreset.value == "guided-meditation" }
-        menu(); tap("Load preset Body Scan"); menu()
+        check("deleting keeps current voice") { store.editingPreset.value == null && store.guidedAudioId.value == old.guidedAudioId }
+        menu(); tap("Load preset Body Scan"); openTime()
         check("Body Scan offers its delivered Glen voice") { node("Voice for Body Scan, Glen") != null && GuidedVoice.options(store.guidedAudioId.value) == listOf(GuidedVoice.GLEN, GuidedVoice.HENRY) }
-        tap("Load preset Breath")
+        tap("Close settings sheet")
+        menu(); tap("Load preset Breath")
         main { store.guidedVoice(GuidedVoice.GLEN); store.session(TimerSession(durationMs = old.durationMs, guidedAudioId = old.guidedAudioId, guidedMixPlan = GuidedPlan.choose(old), status = TimerStatus.PAUSED)) }
         main { store.guidedVoice(GuidedVoice.GLEN) }
-        menu()
+        openTime()
         check("explicit Glen choice replaces a legacy Henry checkpoint") { store.timer.value.status == TimerStatus.IDLE && store.timer.value.guidedAudioId == "breath-glen-a" }
-        check("voice storage roundtrip preserves both versions") { decodePresets(encodePresets(store.presets.value)) == store.presets.value }
+        check("voice storage roundtrip preserves snapshots") { decodePresets(encodePresets(store.presets.value)) == store.presets.value }
         shell("wm size 864x1536"); shell("wm density 384"); shell("settings put system font_scale 1.3"); Thread.sleep(1500)
-        // Configuration recreation retains the open preset menu.
+        // Configuration recreation retains the open time sheet.
         waitFor("compact voice control") { node("Voice for Breath, Glen") != null }
         voice(); screenshot("glen-voices-compact")
         check("compact voice options remain selectable") { GuidedVoice.entries.all { node("Choose voice ${it.label}") != null } }

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
-import android.media.AudioAttributes
 import android.os.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,7 +79,7 @@ class MeditationService : Service() {
                 val configuration = store.currentConfiguration()
                 val minutes = intent.getIntExtra("minutes", configuration.minutes).coerceIn(1, 180)
                 val interval = if(configuration.guidedAudioId != null) 0 else snapChime(intent.getIntExtra("interval_seconds", configuration.intervalSeconds), minutes)
-                val plan = GuidedPlan.choose(configuration)
+                val plan = store.startPlan(configuration)
                 val duration = if(plan != null) GuidedPlan.resolve(plan).durationMs else minutes * 60_000L
                 store.session(TimerSession(durationMs = duration, intervalMs = interval * 1000L,
                     guidedAudioId = configuration.guidedAudioId,
@@ -129,7 +128,7 @@ class MeditationService : Service() {
                         } else failNarration()
                     }
                 }
-                if(action == START) feedback.play(ChimeCue(ChimeSound.DOUBLE), AudioAttributes.USAGE_MEDIA) { begin() } else begin()
+                if(action == START) feedback.play(ChimeCue(ChimeSound.DOUBLE)) { begin() } else begin()
             }
             if(!prepared) failNarration()
         } else {
@@ -138,19 +137,18 @@ class MeditationService : Service() {
         }
         return START_STICKY
     }
+    private fun TimerSession.interruptedAt(now: Long) =
+        interrupted(now, if (waitingForAudio || guidedAudioId == null) null else narration.positionMs)
+
     private fun checkpointProgress(now: Long) {
         val current = store.timer.value
         if(current.status != TimerStatus.RUNNING) return
         if(current.guidedAudioId == null) store.session(current.tick(now).session)
-        else {
-            val remaining = narration.positionMs?.let { (current.durationMs - it).coerceIn(0, current.durationMs) } ?: current.remainingMs
-            store.session(current.copy(remainingMs = remaining, deadlineMs = now + remaining))
-        }
+        else store.session(current.interruptedAt(now))
     }
     private fun pauseNarration() {
         if(store.timer.value.guidedAudioId == null || store.timer.value.status != TimerStatus.RUNNING) return
         checkpointProgress(SystemClock.elapsedRealtime())
-        store.session(store.timer.value.copy(status = TimerStatus.PAUSED, deadlineMs = 0, waitingForAudio = false))
         handler.removeCallbacksAndMessages(null); feedback.stop(); narration.release(); stopQuietly()
     }
     private fun failNarration() { _failure.value = ServiceFailure.AUDIO_UNAVAILABLE; pauseNarration() }
@@ -178,8 +176,7 @@ class MeditationService : Service() {
     private fun finishSession() {
         narration.release(); releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE)
         val guided = store.timer.value.guidedAudioId != null
-        feedback.play(if(guided) ChimeCue(ChimeSound.DOUBLE) else store.nextChime(ChimeEvent.END),
-            if(guided) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM) {
+        feedback.play(if(guided) ChimeCue(ChimeSound.DOUBLE) else store.nextChime(ChimeEvent.END)) {
             if(store.timer.value.status != TimerStatus.RUNNING) stopSelf()
         }
     }
@@ -187,7 +184,7 @@ class MeditationService : Service() {
     private fun stopQuietly() { releaseWakeLock(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     private fun stopForSwitch() {
         handler.removeCallbacksAndMessages(null)
-        store.session(store.timer.value.interrupted(SystemClock.elapsedRealtime(), narration.positionMs))
+        store.session(store.timer.value.interruptedAt(SystemClock.elapsedRealtime()))
         feedback.stop(); narration.release(); stopQuietly()
     }
     override fun onDestroy() {

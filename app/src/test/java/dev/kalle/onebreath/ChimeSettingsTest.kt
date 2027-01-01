@@ -4,6 +4,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChimeSettingsTest {
+    @Test fun undoOnlyRestoresTheRemovedOccurrenceAndRejectsLaterEdits() {
+        val wood = ChimeStep(ChimeSound.WOOD)
+        val pair = ChimeStep(ChimeSound.BOWL, ChimeVibration.WAVE)
+        val buzz = ChimeStep(vibration = ChimeVibration.DOUBLE)
+        val queues = ChimeEvent.entries.associateWith(::defaultCue) +
+            (ChimeEvent.INTERVAL to ChimeCue(listOf(wood, pair, wood, buzz)))
+        for (event in ChimeEvent.entries) {
+            for (index in queues.getValue(event).entries.indices) {
+                val removal = ChimeRemoval(queues, event, index)
+                assertEquals(queues.getValue(event).entries[index], removal.step)
+                assertEquals(queues, removal.restore(removal.remaining))
+                val later = removal.remaining + (ChimeEvent.START to ChimeCue(buzz))
+                assertNull(removal.restore(later))
+            }
+        }
+        val removed = ChimeRemoval(queues, ChimeEvent.INTERVAL, 2)
+        assertEquals(listOf(wood, pair, buzz), removed.remaining.getValue(ChimeEvent.INTERVAL).entries)
+        val moved = removed.remaining.moveChime(ChimeEvent.INTERVAL, 0, ChimeEvent.END, 0)
+        assertNull(removed.restore(moved))
+    }
+
     @Test fun rotationWrapsInSelectionOrderAndKeepsVibration() {
         val cue = ChimeCue(listOf(ChimeSound.WOOD, ChimeSound.GONG, ChimeSound.CHIME), ChimeVibration.WAVE)
         var last: String? = null

@@ -40,6 +40,18 @@ class HistoryTest {
         assertEquals(1,registered.registerMeditation().undoRegisteredMeditation().registeredSessions)
         assertEquals(DayRecord(),DayRecord().undoRegisteredMeditation())
     }
+    @Test fun olderRegistrationCanBeRemovedAndReinstatedWithoutChangingMeasuredSessions() {
+        val removal = RegistrationChange(today.minusDays(2), removed = true)
+        val mixed = DayRecord(meditationMs=61_000, sessions=1, registeredSessions=1, opens=3)
+        val measured = removal.applyTo(mixed)!!
+        assertEquals(mixed.copy(registeredSessions=0), measured)
+        assertNull(removal.applyTo(measured))
+        val later = measured.copy(meditationMs=90_000, sessions=2)
+        assertEquals(later.copy(registeredSessions=1), removal.inverse().applyTo(later))
+        assertEquals(removal.day, removal.inverse().day)
+        assertEquals(1, removal.applyTo(mixed.registerMeditation())!!.registeredSessions)
+    }
+
     @Test fun noHistoryDoesNotInventAStreak() {assertEquals(Streak(0,0),streak(emptySet(),today))}
     @Test fun todayCanExtendAMeditationStreak() {
         assertEquals(Streak(3,3),streak(setOf(today.minusDays(2),today.minusDays(1),today),today))

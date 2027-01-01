@@ -7,8 +7,8 @@ class GuidedMeditationTest {
     @Test fun recordingDurationIncludesMeasuredSpeechAndWholeSecondPracticePauses() {
         val configuration = guidedConfiguration(GuidedMeditations.first).normalized()
         assertEquals(GuidedPauses.durationMs(GuidedMeditations.first.id,53), configuration.durationMs)
-        assertEquals(11, configuration.minutes)
-        assertEquals("10:03", timeLabel(configuration.durationMs))
+        assertEquals(10, configuration.minutes)
+        assertEquals("9:59", timeLabel(configuration.durationMs))
         assertEquals(0, configuration.intervalSeconds)
         assertTrue(configuration.cues.getValue(ChimeEvent.INTERVAL).entries.isEmpty())
         assertEquals(ChimeSound.DOUBLE, configuration.cues.getValue(ChimeEvent.START).sound)

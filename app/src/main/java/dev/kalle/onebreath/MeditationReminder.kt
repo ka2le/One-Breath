@@ -18,12 +18,40 @@ data class MeditationReminder(
     val weekdays: Set<Int> = (1..7).toSet(),
 )
 
+/** Latest removal only. Keep the delivery day so Undo cannot replay today's alarm. */
+internal data class ReminderDeletion(val rule: MeditationReminder, val index: Int, val considered: String?) {
+    fun restoreInto(rules: List<MeditationReminder>): List<MeditationReminder> =
+        if (rules.any { it.id == rule.id }) rules
+        else rules.toMutableList().apply { add(index.coerceIn(0, size), rule) }
+}
+
+internal enum class NotificationRoute { REQUEST, APP, CHANNEL }
+
+internal fun reminderNotificationRoute(
+    canRequest: Boolean, appAllowed: Boolean, previouslyAsked: Boolean, showRationale: Boolean
+): NotificationRoute = when {
+    canRequest && (!previouslyAsked || showRationale) -> NotificationRoute.REQUEST
+    !appAllowed -> NotificationRoute.APP
+    else -> NotificationRoute.CHANNEL
+}
+
 fun missedMeditationDays(today: LocalDate, lastCompleted: LocalDate?, trackingSince: LocalDate): Int =
     ChronoUnit.DAYS.between(lastCompleted ?: trackingSince, today).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
 fun reminderEligible(rule: MeditationReminder, today: LocalDate, lastCompleted: LocalDate?, trackingSince: LocalDate): Boolean =
     rule.enabled && today.dayOfWeek.value in normalizedReminderWeekdays(rule.weekdays) && lastCompleted != today && (lastCompleted == null || lastCompleted < today) &&
         missedMeditationDays(today, lastCompleted, trackingSince) >= rule.days
+
+internal data class ReminderDelivery(val considered: LocalDate, val next: Instant, val dueToday: Boolean)
+
+/** A late alarm consumes only its scheduled day, even when it arrives after midnight. */
+internal fun MeditationReminder.delivery(at: Instant, now: Instant, zone: ZoneId, previous: LocalDate?): ReminderDelivery {
+    val date = at.atZone(zone).toLocalDate()
+    val fresh = previous == null || date > previous
+    val considered = maxOf(previous ?: date, date)
+    return ReminderDelivery(considered, nextReminderTime(this, now, zone, considered),
+        fresh && date == now.atZone(zone).toLocalDate())
+}
 
 /** Calendar time, not 24-hour durations: DST gaps move forward; overlaps use the first occurrence. */
 fun nextReminderTime(rule: MeditationReminder, now: Instant, zone: ZoneId, considered: LocalDate? = null): Instant {

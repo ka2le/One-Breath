@@ -6,10 +6,11 @@ data class MeditationConfiguration(
     val intervalSeconds: Int,
     val cues: Map<ChimeEvent, ChimeCue>,
     val guidedAudioId: String? = null,
-    val guidedPauseSeconds: Int? = null
+    val guidedPauseSeconds: Int? = null,
+    val guidanceSections: Int = Guidance.full(guidedAudioId)
 ) {
     val durationMs: Long get() = GuidedMeditations.find(guidedAudioId)?.let {
-        GuidedPauses.durationMs(it.id,guidedPauseSeconds ?: GuidedPauses.defaultSeconds(it.id))
+        GuidedPauses.durationMs(it.id,guidedPauseSeconds ?: GuidedPauses.defaultSeconds(it.id), guidanceSections)
     } ?: minutes * 60_000L
     fun normalized(): MeditationConfiguration {
         val recording = GuidedMeditations.find(guidedAudioId)
@@ -20,11 +21,11 @@ data class MeditationConfiguration(
                 if(recording != null && event == ChimeEvent.INTERVAL) ChimeCue(ChimeSound.OFF)
                 else if(recording != null) ChimeCue(ChimeSound.DOUBLE)
                 else ChimeCue((cues[event] ?: defaultCue(event)).entries.filterNot { it.silent }.toList())
-            }, recording?.id, pause)
+            }, recording?.id, pause, Guidance.normalize(recording?.id, guidanceSections))
     }
 }
 
-/** Saved setup and durable working copy; neither contains playback state. */
+/** One snapshot. The current field is only used while importing pre-v8 working copies. */
 data class MeditationPreset(
     val id: String,
     val name: String,
@@ -35,8 +36,18 @@ data class MeditationPreset(
     val isStarter get() = id in setOf("default-timer", "guided-meditation", "body-scan") || GuidedMeditations.additions.any { it.id == id }
     val changed get() = current != configuration
     fun edited(value: MeditationConfiguration) = copy(current = value.normalized())
-    fun saved() = copy(configuration = current.normalized())
-    fun reset() = copy(current = configuration)
+}
+
+/** Rescue distinct v7 drafts once, without changing the saved row or any custom name. */
+internal fun List<MeditationPreset>.asSnapshots(editedSuffix: String): List<MeditationPreset> {
+    val snapshots = map {
+        val title = if(it.id == "together" && it.name == "Together") GuidedMeditations.together.title else it.name
+        MeditationPreset(it.id, title, it.configuration)
+    }
+    return snapshots + mapIndexedNotNull { index, old ->
+        if(!old.changed) null else MeditationPreset(java.util.UUID.randomUUID().toString(),
+            snapshots[index].name.take(80 - editedSuffix.length) + editedSuffix, old.current)
+    }
 }
 
 /** Seed starter examples only during the legacy working-copy upgrade, never on every launch. */
@@ -55,8 +66,13 @@ fun List<MeditationPreset>.withStudioPresets(): List<MeditationPreset> =
     this + GuidedMeditations.additions.filter { recording -> none { it.id == recording.id } }
         .map { MeditationPreset(it.id, it.title, guidedConfiguration(it).normalized()) }
 
+/** Add this new practice once without restoring any previously deleted studio starters. */
+internal fun List<MeditationPreset>.withOneAtATimePreset(): List<MeditationPreset> =
+    if(any { it.id == GuidedMeditations.oneAtATime.id }) this
+    else this + GuidedMeditations.oneAtATime.let { MeditationPreset(it.id, it.title, guidedConfiguration(it).normalized()) }
+
 /** Only the latest deletion is recoverable; it contains no live editor/session state. */
-data class PresetDeletion(val preset: MeditationPreset, val index: Int) {
+data class PresetDeletion(val preset: MeditationPreset, val index: Int, val durationMs: Long = preset.configuration.durationMs) {
     fun restoreInto(current: List<MeditationPreset>): List<MeditationPreset> =
         if(current.any { it.id == preset.id }) current
         else current.toMutableList().apply { add(index.coerceIn(0, size), preset) }

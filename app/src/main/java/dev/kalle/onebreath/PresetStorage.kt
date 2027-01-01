@@ -7,7 +7,7 @@ import org.json.JSONObject
 internal fun decodePresets(encoded: String?): List<MeditationPreset> = runCatching {
     val root = JSONObject(encoded ?: "{}")
     val version=root.optInt("version", 1)
-    if (version !in 1..7) return@runCatching emptyList()
+    if (version !in 1..8) return@runCatching emptyList()
     val values = root.optJSONArray("presets") ?: JSONArray()
     (0 until values.length()).mapNotNull { index -> runCatching {
         val item = values.getJSONObject(index)
@@ -23,12 +23,13 @@ internal fun decodePresets(encoded: String?): List<MeditationPreset> = runCatchi
                 val seconds=item.getInt("guidedPauseSeconds")
                 if(version<6) GuidedPauses.migrateSeconds(item.optString("guidedAudioId"),seconds) else seconds
             }
-            else GuidedPauses.legacySeconds(item.optString("guidedAudioId"),item.optLong("guidedExtraMs",0))).normalized()
+            else GuidedPauses.legacySeconds(item.optString("guidedAudioId"),item.optLong("guidedExtraMs",0)),
+            item.optInt("guidanceSections", 0)).normalized()
         return configuration
         }
         val configuration = configurationFrom(item)
         // A damaged working copy must not discard the saved setup.
-        val current = item.optJSONObject("current")?.let { runCatching { configurationFrom(it) }.getOrNull() } ?: configuration
+        val current = if(version >= 8) configuration else item.optJSONObject("current")?.let { runCatching { configurationFrom(it) }.getOrNull() } ?: configuration
         MeditationPreset(id, name, configuration, current)
     }.getOrNull() }.distinctBy { it.id }
 }.getOrDefault(emptyList())
@@ -38,11 +39,11 @@ private fun configurationJson(value: MeditationConfiguration): JSONObject {
     return JSONObject().put("minutes", configuration.minutes).put("intervalSeconds", configuration.intervalSeconds)
         .put("guidedAudioId", configuration.guidedAudioId)
         .put("guidedPauseSeconds", configuration.guidedPauseSeconds)
+        .apply { if (configuration.guidanceSections < Guidance.full(configuration.guidedAudioId)) put("guidanceSections", configuration.guidanceSections) }
         .put("queues", JSONObject().also { queues -> configuration.cues.forEach { (event, cue) -> queues.put(event.key, cue.entryKeys) } })
 }
 
-internal fun encodePresets(values: List<MeditationPreset>): String = JSONObject().put("version", 7)
+internal fun encodePresets(values: List<MeditationPreset>): String = JSONObject().put("version", 8)
     .put("presets", JSONArray().also { array -> values.forEach { preset ->
-        array.put(configurationJson(preset.configuration).put("id", preset.id).put("name", preset.name)
-            .put("current", configurationJson(preset.current)))
+        array.put(configurationJson(preset.configuration).put("id", preset.id).put("name", preset.name))
     } }).toString()

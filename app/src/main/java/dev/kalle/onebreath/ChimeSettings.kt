@@ -4,6 +4,9 @@ enum class ChimeEvent(val key: String, private val labelEn: String) {
     START("start", "Start"), INTERVAL("interval", "Interval"), END("end", "End");
 
     val label: String get() = enumText(labelEn)
+
+    internal fun queueHeading(intervalEnabled: Boolean): String =
+        if (this == INTERVAL && !intervalEnabled) "$label · ${chimeLabel(0)}" else label
 }
 
 enum class ChimeSound(val key: String, private val labelEn: String) {
@@ -89,6 +92,19 @@ fun ChimeCue.addStep(step: ChimeStep) = if(step.silent) this else ChimeCue(entri
 fun ChimeCue.removeStep(index: Int) = ChimeCue(entries.filterIndexed { i, _ -> i != index })
 fun ChimeCue.addSound(sound: ChimeSound) = addStep(ChimeStep(sound))
 fun ChimeCue.removeSound(index: Int) = removeStep(index)
+
+/** One local inverse, valid only for the queues produced by this removal. */
+internal class ChimeRemoval(queues: Map<ChimeEvent, ChimeCue>, val event: ChimeEvent, val index: Int) {
+    val step = queues.getValue(event).entries[index]
+    val remaining = queues + (event to queues.getValue(event).removeStep(index))
+
+    fun restore(current: Map<ChimeEvent, ChimeCue>): Map<ChimeEvent, ChimeCue>? {
+        if (current != remaining) return null
+        val entries = current.getValue(event).entries.toMutableList()
+        entries.add(index, step)
+        return current + (event to ChimeCue(entries))
+    }
+}
 
 /** The insertion index refers to the target sequence before removal of the source item. */
 fun Map<ChimeEvent, ChimeCue>.moveChime(source: ChimeEvent, index: Int, target: ChimeEvent, insertion: Int): Map<ChimeEvent, ChimeCue> {

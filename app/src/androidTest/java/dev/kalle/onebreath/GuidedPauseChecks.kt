@@ -86,7 +86,7 @@ class GuidedPauseChecks(private val runner: Instrumentation) {
         val id=GuidedMeditations.bodyScan.id
         val duration=store.currentConfiguration().durationMs
         tap("Meditation duration ${timeLabel(duration)}")
-        check("clock opens whole-second practice wheel") {node("Guided pause seconds wheel")!=null}
+        check("clock opens paired practice controls") {node("Average pause")!=null && node("Amount of guidance")!=null}
         check("ten-minute default includes original quiet") {store.guidedPauseSeconds.value==26}
         main {store.guidedPauseSeconds(10)}
         check("lower pause shortens below ten minutes") {store.timer.value.durationMs<600_000L}

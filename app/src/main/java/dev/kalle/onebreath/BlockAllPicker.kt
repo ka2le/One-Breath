@@ -1,7 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package dev.kalle.onebreath
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,21 +34,23 @@ fun BlockAllPicker(apps: List<InstalledApp>, loading: Boolean, exceptions: Set<S
             if(editingActive && !keyboard) {
                 Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(blockAllTime(remaining),fontSize=28.sp,color=Sage,modifier=Modifier.weight(1f))
-                    TextButton(onClick=onRemove,modifier=Modifier.heightIn(min=48.dp)) { Text(uiText("Remove Block", "Ta bort blockering"),color=OverAllowance) }
+                    if (remaining > 0) {
+                        TextButton(onClick=onRemove,modifier=Modifier.heightIn(min=48.dp)) { Text(uiText("Remove Block", "Ta bort blockering"),color=OverAllowance) }
+                    }
                     IconAction(Mark.CLOSE,uiText("Close block settings", "Stäng blockeringsinställningar"),onClick=onDismiss)
                 }
             } else if(!keyboard) {
                 val wheelHeight=if(compact) 96.dp else 144.dp
                 Row(Modifier.fillMaxWidth().height(if(compact) 96.dp else 156.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
-                        Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=.08f)))
+                        WheelBand()
                         NumberWheel(minutes,1..180,reset,Modifier.fillMaxWidth(),uiText("Block all minutes wheel", "Minuthjul för Blockera allt"),height=wheelHeight) {minutes=it; onMinutesChange(it)}
                     }
                     Text("min",fontSize=14.sp,color=Quiet,modifier=Modifier.padding(horizontal=8.dp))
                     if(!compact) Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         listOf(15,30,60).forEach { value ->
-                            Surface(onClick={minutes=value; reset++; onMinutesChange(value)},shape=RoundedCornerShape(14.dp),
-                                color=if(minutes==value) Sage.copy(alpha=.12f) else Panel,border=BorderStroke(1.dp,Line),
+                            Surface(onClick={minutes=value; reset++; onMinutesChange(value)},shape=RoundedCornerShape(16.dp),
+                                color=if(minutes==value) Sage.copy(alpha=.15f) else Well,
                                 modifier=Modifier.width(64.dp).heightIn(min=48.dp).semantics {contentDescription=(if (AppLanguage.swedish) "Blockera i $value min" else "$value minute block")}) {
                                 Box(contentAlignment=Alignment.Center) {Text("$value",color=if(minutes==value) Sage else Quiet)}
                             }

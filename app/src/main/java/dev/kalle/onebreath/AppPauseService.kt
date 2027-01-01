@@ -32,8 +32,7 @@ class AppPauseService : Service() {
     private var overlay: View? = null
     private var overlayPackage: String? = null
     private var overlayAll = false
-    private var cursor = System.currentTimeMillis()
-    private var epoch = cursor
+    private var cursor = UsageCursor(System.currentTimeMillis(), SystemClock.elapsedRealtime())
     private var trackedSince = LocalDate.now()
     private var trackingRegular = false
     private val seen = mutableSetOf<Event>()
@@ -41,9 +40,13 @@ class AppPauseService : Service() {
     private data class Event(val time: Long, val type: Int, val pkg: String, val activity: String?)
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            breathStore.budsVisible = false
-            dismiss(); visits.reset(); cursor = System.currentTimeMillis(); epoch = cursor; seen.clear()
+            screenInactive(System.currentTimeMillis())
         }
+    }
+    private fun screenInactive(now: Long) {
+        breathStore.budsVisible = false
+        dismiss(); visits.reset(); seen.clear()
+        cursor = UsageCursor(now, SystemClock.elapsedRealtime(), inactive = true)
     }
     override fun onCreate() {
         super.onCreate()
@@ -95,18 +98,21 @@ class AppPauseService : Service() {
                 if (!pausePermissionsGranted()) { stopMonitoring(); break }
                 val now = System.currentTimeMillis()
                 if (!getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
-                    breathStore.budsVisible = false
-                    dismiss(); visits.reset(); seen.clear(); cursor = now; epoch = now
+                    screenInactive(now)
                     delay(1000); continue
                 }
-                // A small overlap handles events published just after a query; no history is stored.
-                if (now < cursor || now - cursor > 10_000) { visits.reset(); dismiss(); seen.clear(); cursor = now; epoch = now }
-                val queryEpoch = epoch
-                val events = withContext(Dispatchers.IO) { readEvents(maxOf(queryEpoch, cursor - 2000), now) }
+                val elapsed = SystemClock.elapsedRealtime()
+                val begin = cursor.queryStart(now, elapsed) ?: run {
+                    visits.reset(); dismiss(); seen.clear()
+                    cursor = UsageCursor(now, elapsed)
+                    now
+                }
+                val query = cursor
+                val events = withContext(Dispatchers.IO) { readEvents(begin, now) }
                 // Screen-off may arrive while the query is in flight.
-                if (epoch != queryEpoch || !getSystemService(PowerManager::class.java).isInteractive ||
+                if (cursor !== query || !getSystemService(PowerManager::class.java).isInteractive ||
                     getSystemService(KeyguardManager::class.java).isKeyguardLocked) continue
-                cursor = now
+                cursor = UsageCursor(now, elapsed, epoch = begin)
                 // Screen-off gaps within this service lifetime have no app opens.
                 // Fill those dates on wake without querying or keeping the CPU awake overnight.
                 breathStore.markBlockingDay(trackedSince)

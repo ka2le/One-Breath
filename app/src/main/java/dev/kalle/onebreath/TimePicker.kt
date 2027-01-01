@@ -2,8 +2,8 @@
 package dev.kalle.onebreath
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,7 +33,7 @@ import kotlin.math.roundToInt
 
 /** Duration and interval edits apply immediately without closing the sheet. */
 @Composable
-fun TimePicker(value: Int, chime: Int, onChange: (minutes: Int, chime: Int) -> Unit) {
+fun TimePicker(value: Int, chime: Int, onChimes: () -> Unit, onChange: (minutes: Int, chime: Int) -> Unit) {
     val fittedBell=snapChime(chime,value)
     fun duration(minutes: Int) {
         onChange(minutes,resizeChime(fittedBell,value,minutes))
@@ -40,22 +41,17 @@ fun TimePicker(value: Int, chime: Int, onChange: (minutes: Int, chime: Int) -> U
     var reset by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().height(240.dp),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center) {
-                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=0.08f)))
-                Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
-                    NumberWheel(value,1..180,reset,Modifier.weight(1f)) { duration(it) }
-                    Text("min",fontSize=15.sp,color=Quiet,modifier=Modifier.width(48.dp))
-                }
+            WheelWithUnit("min",240.dp,Modifier.weight(1f)) { width ->
+                NumberWheel(value,1..180,reset,width) { duration(it) }
             }
             Spacer(Modifier.width(12.dp))
-            ChimeSlider(value,fittedBell,Modifier.width(72.dp).fillMaxHeight()) { onChange(value,it) }
+            ChimeSlider(value,fittedBell,Modifier.width(72.dp).fillMaxHeight(),onChimes) { onChange(value,it) }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Segments(Modifier.padding(vertical=16.dp),color=Well) {
             listOf(5,10,20,30).forEach { minutes ->
-                FilterChip(selected=value==minutes,onClick={ duration(minutes); reset++ },
-                    label={ Text("$minutes",fontSize=15.sp) },modifier=Modifier.weight(1f).heightIn(min=48.dp)
-                        .semantics {contentDescription=(if (AppLanguage.swedish) "Förval på $minutes min" else "$minutes minute preset")},
-                    colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Sage.copy(alpha=.14f),selectedLabelColor=Sage))
+                Segment("$minutes",value==minutes,Modifier.semantics {
+                    contentDescription=(if (AppLanguage.swedish) "Förval på $minutes min" else "$minutes minute preset")
+                }) { duration(minutes); reset++ }
             }
         }
     }
@@ -64,46 +60,90 @@ fun TimePicker(value: Int, chime: Int, onChange: (minutes: Int, chime: Int) -> U
 
 /** Vertical slider over practical second/minute intervals that fit the duration. Off is at the bottom. */
 @Composable
-private fun ChimeSlider(minutes: Int, value: Int, modifier: Modifier, onChange: (Int) -> Unit) {
+private fun ChimeSlider(minutes: Int, value: Int, modifier: Modifier, onChimes: () -> Unit, onChange: (Int) -> Unit) {
     val choices=remember(minutes) {chimeIntervals(minutes)}
     val index=choices.indexOf(value).coerceAtLeast(0)
-    val change by rememberUpdatedState(onChange)
     Column(modifier,horizontalAlignment=Alignment.CenterHorizontally) {
-        BreathIcon(if(value==0) Mark.MUTE else Mark.BELL,color=if(value==0) Quiet else Sky)
-        Text(chimeLabel(value),fontSize=13.sp,color=if(value==0) Quiet else Sky,modifier=Modifier.padding(top=4.dp,bottom=6.dp))
-        Canvas(Modifier.weight(1f).fillMaxWidth()
-            .pointerInput(choices) {
+        // Use the existing bell and value area, leaving the entire slider track to VerticalSteps.
+        val tint = if (value == 0) Quiet else Sky
+        Column(Modifier.sizeIn(minWidth=48.dp, minHeight=48.dp).clip(RoundedCornerShape(16.dp))
+            .clickable(role=Role.Button, onClick=onChimes)
+            .semantics {
+                contentDescription=uiText("Interval chime settings", "Inställningar för intervallsignal")
+                stateDescription=chimeLabel(value)
+            }, horizontalAlignment=Alignment.CenterHorizontally) {
+            BreathIcon(if(value==0) Mark.MUTE else Mark.BELL, color=tint)
+            Text(chimeLabel(value),fontSize=13.sp,color=tint,modifier=Modifier.padding(top=4.dp,bottom=6.dp))
+        }
+        key(choices) {
+            VerticalSteps(index, choices.indices, Modifier.weight(1f).fillMaxWidth(),
+                uiText("Interval chime slider", "Reglage för intervallsignal"),
+                if(value==0) uiText("Off", "Av") else (if (AppLanguage.swedish) "Intervall: ${chimeLabel(value)}" else "Every ${chimeLabel(value)}")
+            ) { onChange(choices[it]) }
+        }
+    }
+}
+
+@Composable
+internal fun VerticalSteps(value: Int, range: IntRange, modifier: Modifier, description: String,
+                           state: String, ticks: Int = 4, onPreview: ((Int?) -> Unit)? = null,
+                           onChange: (Int) -> Unit) {
+    val change by rememberUpdatedState(onChange)
+    val preview by rememberUpdatedState(onPreview)
+    val steps = range.last - range.first
+    Canvas(modifier
+            .pointerInput(range) {
                 awaitEachGesture {
                     val top=10.dp.toPx(); val bottom=size.height-10.dp.toPx()
-                    fun pick(y: Float) = change(choices[((1f-(y-top)/(bottom-top)).coerceIn(0f,1f)*choices.lastIndex).roundToInt()])
-                    val down=awaitFirstDown(); down.consume(); pick(down.position.y)
-                    drag(down.id) { it.consume(); pick(it.position.y) }
+                    var last = value
+                    fun pick(y: Float) {
+                        last = range.first + ((1f-(y-top)/(bottom-top)).coerceIn(0f,1f)*steps).roundToInt()
+                        val show = preview
+                        if (show == null) change(last) else show(last)
+                    }
+                    val down=awaitFirstDown()
+                    down.consume()
+                    try {
+                        pick(down.position.y)
+                        val released = drag(down.id) { it.consume(); pick(it.position.y) }
+                        if (released && preview != null) change(last)
+                    } finally {
+                        preview?.invoke(null)
+                    }
                 }
             }
             .semantics {
-                contentDescription=uiText("Interval chime slider", "Reglage för intervallsignal")
-                stateDescription=if(value==0) uiText("Off", "Av") else (if (AppLanguage.swedish) "Intervall: ${chimeLabel(value)}" else "Every ${chimeLabel(value)}")
-                progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..choices.lastIndex.toFloat(),choices.size-2)
-                setProgress { v -> change(choices[v.roundToInt().coerceIn(0,choices.lastIndex)]); true }
-            }) {
-            val x=size.width/2; val top=10.dp.toPx(); val bottom=size.height-10.dp.toPx()
-            val y=bottom-(bottom-top)*index/choices.lastIndex
-            drawLine(Line,Offset(x,top),Offset(x,bottom),4.dp.toPx(),StrokeCap.Round)
-            if(value>0) drawLine(Sky,Offset(x,y),Offset(x,bottom),4.dp.toPx(),StrokeCap.Round)
-            for(fraction in listOf(.25f,.5f,.75f)) {
-                val ty=bottom-(bottom-top)*fraction
-                drawLine(Quiet.copy(alpha=.35f),Offset(x+8.dp.toPx(),ty),Offset(x+13.dp.toPx(),ty),1.dp.toPx(),StrokeCap.Round)
+                contentDescription=description
+                stateDescription=state
+                progressBarRangeInfo=ProgressBarRangeInfo(value.toFloat(),range.first.toFloat()..range.last.toFloat(),steps-1)
+                setProgress { v -> change(v.roundToInt().coerceIn(range)); true }
             }
-            drawCircle(if(value==0) Quiet else Sky,11.dp.toPx(),Offset(x,y))
-            drawCircle(Panel,4.dp.toPx(),Offset(x,y))
-        }
+            .onKeyEvent {
+                if (it.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val delta = when(it.key) {
+                    Key.DirectionUp -> 1
+                    Key.DirectionDown -> -1
+                    else -> return@onKeyEvent false
+                }
+                change((value + delta).coerceIn(range))
+                true
+            }.focusable()) {
+            val x=size.width/2; val top=10.dp.toPx(); val bottom=size.height-10.dp.toPx()
+            val y=bottom-(bottom-top)*(value-range.first)/steps
+            drawLine(Line,Offset(x,top),Offset(x,bottom),3.dp.toPx(),StrokeCap.Round)
+            for(tick in 1 until ticks) {
+                val ty=bottom-(bottom-top)*tick/ticks
+                drawCircle(Quiet.copy(alpha=.7f),1.25.dp.toPx(),Offset(x,ty))
+            }
+            if(value>range.first) drawLine(Sky,Offset(x,y),Offset(x,bottom),3.dp.toPx(),StrokeCap.Round)
+            drawSeedHead(Offset(x,y),11.dp.toPx(),if(value==0) Quiet else Sky,Panel)
     }
 }
 
 @Composable
 fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
     description: String = uiText("Meditation minutes wheel", "Minuthjul för meditation"), unit: String = uiText("minutes", "minuter"), height: Dp = 240.dp,
-    valueText: (Int) -> String = { it.toString() }, onSelect: (Int) -> Unit) {
+    valueText: (Int) -> String = { it.toString() }, singularUnit: String = unit, onSelect: (Int) -> Unit) {
     val state=rememberLazyListState(initialFirstVisibleItemIndex=value-range.first)
     val selected by rememberUpdatedState(onSelect)
     var synchronizing by remember { mutableStateOf(false) }
@@ -134,7 +174,7 @@ fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
     }
     LazyColumn(modifier.height(height).semantics {
         contentDescription=description
-        stateDescription="${valueText(value)} $unit"
+        stateDescription="${valueText(value)} ${if (value == 1) singularUnit else unit}"
         customActions=listOf(
             CustomAccessibilityAction((if (AppLanguage.swedish) "Öka $unit" else "Increase $unit")) { pick((value+1).coerceAtMost(range.last)); true },
             CustomAccessibilityAction((if (AppLanguage.swedish) "Minska $unit" else "Decrease $unit")) { pick((value-1).coerceAtLeast(range.first)); true })
@@ -145,8 +185,10 @@ fun NumberWheel(value: Int, range: IntRange, reset: Int, modifier: Modifier,
             Box(Modifier.fillMaxWidth().height(48.dp).clickable {
                 pick(number)
             },contentAlignment=Alignment.Center) {
-                Text(valueText(number),fontSize=if(number==value) 36.sp else 25.sp,
-                    fontWeight=FontWeight.Light,color=if(number==value) Sage else Quiet.copy(alpha=.45f))
+                // Neighbours recede with distance, so the wheel reads as a curve rather than a list.
+                val distance=abs(number-value)
+                Text(valueText(number),fontSize=when(distance) {0 -> 36.sp; 1 -> 25.sp; else -> 22.sp},
+                    fontWeight=FontWeight.Light,color=when(distance) {0 -> Sage; 1 -> Quiet.copy(alpha=.7f); else -> Quiet.copy(alpha=.4f)})
             }
         }
     }

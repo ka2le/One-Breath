@@ -4,6 +4,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TimerSessionTest {
+    @Test fun returningToTheOpeningConfigurationRestoresOnlyThatPausedPractice() {
+        for (recording in listOf(GuidedMeditations.glenBreath, GuidedMeditations.first)) {
+            val setup = guidedConfiguration(recording).normalized()
+            val plan = GuidedPlan.choose(setup)!!
+            val duration = GuidedPlan.resolve(plan).durationMs
+            val paused = TimerSession(durationMs = duration, remainingMs = duration - 2400,
+                status = TimerStatus.PAUSED, guidedAudioId = recording.id, guidedMixPlan = plan, startedElapsedMs = 101)
+            val origin = PausedEdit(setup, paused, "saved")
+            val cut = setup.copy(guidanceSections = 5).normalized()
+            val ready = paused.reconfigured(cut)!!
+            assertFalse(origin.matches(cut, ready))
+            assertFalse(origin.matches(setup.copy(guidedPauseSeconds = 0), ready))
+            assertFalse(origin.matches(setup, ready.start(2000)))
+            assertTrue(origin.matches(cut.copy(guidanceSections = 9).normalized(), ready))
+            assertEquals(plan, origin.session.guidedMixPlan)
+            assertEquals(duration - 2400, origin.session.remainingMs)
+        }
+    }
+
+    @Test fun interruptedResumeKeepsTheLastHeardPositionUntilSeekCompletes() {
+        val paused = TimerSession(durationMs = 600_000, remainingMs = 360_000, status = TimerStatus.PAUSED,
+            guidedAudioId = GuidedMeditations.glenBreath.id, guidedMixPlan = "saved-plan")
+        val seeking = paused.start(1_000).copy(waitingForAudio = true)
+        val interrupted = seeking.interrupted(1_500, mediaPositionMs = 0)
+        assertEquals(paused, interrupted)
+        assertEquals(paused, interrupted.interrupted(2_000, mediaPositionMs = 241_000))
+        assertEquals(359_000L, seeking.start(2_000).interrupted(3_000, mediaPositionMs = 241_000).remainingMs)
+    }
+
     @Test fun pausedEditsReplaceCheckpointWithoutStartingOrCompleting() {
         val original=TimerSession(durationMs=600_000,remainingMs=600_000,status=TimerStatus.PAUSED,
             guidedAudioId=GuidedMeditations.bodyScan.id,guidedMixPlan="old-plan",lastChime=3,waitingForAudio=true)

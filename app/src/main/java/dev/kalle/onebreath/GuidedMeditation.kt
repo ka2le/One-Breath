@@ -13,8 +13,9 @@ object GuidedMeditations {
     val defaultBodyScan get() = glenBodyScan
     val vision = GuidedRecording("vision", "Vision", 600_000L)
     val sound = GuidedRecording("sound", "Sound", 600_000L)
-    val together = GuidedRecording("together", "Together", 600_000L)
-    val additions = listOf(vision, sound, together)
+    val together = GuidedRecording("together", "Split attention", 600_000L)
+    val oneAtATime = GuidedRecording("one-at-a-time", "One at a Time", 600_000L)
+    val additions = listOf(vision, sound, together, oneAtATime)
     private val recordings = listOf(first, bodyScan, glenBreath, glenBodyScan) + additions
     fun find(id: String?) = recordings.firstOrNull { it.id == id }
     fun isBreath(id: String?) = id == first.id || id == glenBreath.id
@@ -53,7 +54,7 @@ fun MeditationConfiguration.withVoice(voice: GuidedVoice): MeditationConfigurati
     val target = voice.recordingFor(guidedAudioId) ?: return this
     if(guidedAudioId == target) return this
     return copy(guidedAudioId = target,
-        guidedPauseSeconds = GuidedPauses.forDurationMs(target, durationMs)).normalized()
+        guidedPauseSeconds = GuidedPauses.forDurationMs(target, durationMs, guidanceSections)).normalized()
 }
 
 /** Upgrade only the built-in Breath on first migration from the Henry-only library. */

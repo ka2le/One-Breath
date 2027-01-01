@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
+import android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
 import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -16,6 +18,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +52,7 @@ import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlin.math.*
 
 val Ink=Color(0xFF101718)
@@ -57,14 +63,28 @@ val Paper=Color(0xFFE5EBE7)
 val Sage=Color(0xFFB9CDB6)
 val OverAllowance=Color(0xFFE6A29B)
 
+internal enum class MainTab(val mark: Mark, val english: String, val swedish: String) {
+    BLOCK(Mark.BLOCK, "Block", "Blockera"),
+    HISTORY(Mark.HISTORY, "History", "Historik"),
+    MEDITATE(Mark.MEDITATE, "Meditate", "Meditera");
+
+    val reopenMeditation get() = this == MEDITATE
+
+    companion object {
+        fun initial(normalLaunch: Boolean, lastTabMeditate: Boolean, reminder: Boolean) =
+            if (reminder || (normalLaunch && lastTabMeditate)) MEDITATE else BLOCK
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var meditationRequest by mutableIntStateOf(0)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        if (intent.getBooleanExtra(ReminderNotifications.OPEN_MEDITATION, false)) meditationRequest++
-        setContent { LocalizedInterface { BreathApp(meditationRequest) } }
+        val normalLaunch = intent.action == Intent.ACTION_MAIN
+        if (savedInstanceState == null && intent.getBooleanExtra(ReminderNotifications.OPEN_MEDITATION, false)) meditationRequest++
+        setContent { LocalizedInterface { BreathApp(meditationRequest, normalLaunch) } }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -74,7 +94,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun BreathApp(meditationRequest: Int = 0) {
+fun BreathApp(meditationRequest: Int = 0, normalLaunch: Boolean = true) {
     val context=LocalContext.current
     val store=context.breathStore
     val selected by store.selected.collectAsStateWithLifecycle()
@@ -88,22 +108,36 @@ fun BreathApp(meditationRequest: Int = 0) {
     val enabled by store.enabled.collectAsStateWithLifecycle()
     val blockAll by store.blockAll.collectAsStateWithLifecycle()
     val exceptions by store.exceptions.collectAsStateWithLifecycle()
+    var liveUnlocks by remember { mutableStateOf(emptySet<String>()) }
     var blockAllRemaining by remember { mutableLongStateOf(store.blockAllRemaining()) }
     val minutes by store.duration.collectAsStateWithLifecycle()
     val guidedAudioId by store.guidedAudioId.collectAsStateWithLifecycle()
     val guidedPauseSeconds by store.guidedPauseSeconds.collectAsStateWithLifecycle()
+    val guidanceSections by store.guidanceSections.collectAsStateWithLifecycle()
+    val preview by store.guidedPreview.collectAsStateWithLifecycle()
     val interval by store.intervalSeconds.collectAsStateWithLifecycle()
     val session by store.timer.collectAsStateWithLifecycle()
+    val intervalDisplay = when (session.status) {
+        TimerStatus.RUNNING, TimerStatus.PAUSED -> (session.intervalMs / 1000).toInt()
+        else -> interval
+    }
     val chimes by store.chimes.collectAsStateWithLifecycle()
     val chimeEvent by store.chimeEvent.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable {
+        mutableStateOf(MainTab.initial(normalLaunch, store.lastTabMeditate, meditationRequest > 0))
+    }
+    fun selectTab(next: MainTab) {
+        tab = next
+        store.lastTabMeditate = next.reopenMeditation
+    }
     val tabStates=rememberSaveableStateHolder()
+    var historyMonth by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var appToEdit by rememberSaveable { mutableStateOf<String?>(null) }
     val backToSettings: () -> Unit = { sheet = "settings" }
     val closeSheet: () -> Unit = { sheet = null }
     LaunchedEffect(meditationRequest) {
-        if (meditationRequest > 0) { tab = 2; sheet = null; appToEdit = null }
+        if (meditationRequest > 0) { selectTab(MainTab.MEDITATE); sheet = null; appToEdit = null }
     }
     var serviceReady by remember { mutableStateOf(false) }
     var usageReady by remember { mutableStateOf(false) }
@@ -117,7 +151,15 @@ fun BreathApp(meditationRequest: Int = 0) {
     val owner=LocalLifecycleOwner.current
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while(isActive) { store.refreshDay(); store.expireBlockAll(); store.expireRepeatWindows(); blockAllRemaining=store.blockAllRemaining(); delay(250) }
+            while(isActive) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                store.refreshDay()
+                store.expireBlockAll()
+                store.expireRepeatWindows(now)
+                blockAllRemaining = store.blockAllRemaining(now)
+                if (tab == MainTab.BLOCK) liveUnlocks = store.liveUnlocks(now)
+                delay(250)
+            }
         }
     }
     DisposableEffect(owner) {
@@ -149,54 +191,86 @@ fun BreathApp(meditationRequest: Int = 0) {
         onSurfaceVariant=Quiet,outline=Line,secondary=Sage,secondaryContainer=Line,onSecondaryContainer=Sage)) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             GrassStrip(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(100.dp),moving=session.status==TimerStatus.RUNNING)
-            Scaffold(containerColor=Color.Transparent,bottomBar={
+            val searching = tab == MainTab.BLOCK && sheet == null && appToEdit == null &&
+                WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            Scaffold(modifier = if (searching) Modifier.imePadding() else Modifier, containerColor=Color.Transparent,bottomBar={
+                if (!searching)
                 Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(top=10.dp,bottom=14.dp),contentAlignment=Alignment.Center) {
-                    Row(Modifier.widthIn(max=420.dp).fillMaxWidth().padding(horizontal=20.dp)
+                    Row(Modifier.widthIn(max=420.dp).fillMaxWidth().padding(horizontal=settingsInset())
                         .clip(RoundedCornerShape(30.dp)).background(Panel.copy(alpha=.7f))
                         .border(1.dp,Quiet.copy(alpha=.45f),RoundedCornerShape(30.dp)).padding(5.dp),
                         horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        listOf(Mark.BLOCK to uiText("Block", "Blockera"),Mark.HISTORY to uiText("History", "Historik"),Mark.MEDITATE to uiText("Meditate", "Meditera")).forEachIndexed { index,(mark,label) ->
-                            val on=tab==index
+                        MainTab.entries.forEach { item ->
+                            val label = uiText(item.english, item.swedish)
+                            val on = tab == item
                             Column(Modifier.weight(1f).heightIn(min=62.dp).clip(RoundedCornerShape(25.dp))
                                 .background(if(on) Sage.copy(alpha=.13f) else Color.Transparent)
-                                .selectable(on,role=Role.Tab) { tab=index }
+                                .selectable(on,role=Role.Tab) { selectTab(item) }
                                 .semantics { contentDescription=label }
                                 .padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,
                                 verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)) {
-                                BreathIcon(mark,modifier=Modifier.size(20.dp),color=if(on) Sage else Quiet)
+                                BreathIcon(item.mark,modifier=Modifier.size(22.dp),color=if(on) Sage else Quiet)
                                 Text(label,fontSize=12.sp,color=if(on) Sage else Quiet,fontWeight=if(on) FontWeight.Medium else FontWeight.Normal)
                             }
                         }
                     }
                 }
             }) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=24.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(top=4.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                        if(tab==2) PresetMenu(store, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-                        if(tab==0 && blockAllRemaining>0 && !monitoring) IconAction(Mark.INFO,uiText("Blocking status", "Blockeringsstatus")) {sheet="blocking_status"}
-                        if(tab==1) IconAction(Mark.INFO,uiText("About history", "Om historiken")) { sheet="history_info" }
-                        IconAction(Mark.SETTINGS,uiText("Settings", "Inställningar")) { sheet="settings" }
+                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=settingsInset())) {
+                    // The same row height on every tab keeps Settings in one place.
+                    if (!searching) Row(Modifier.fillMaxWidth().then(if (tab == MainTab.BLOCK) Modifier else Modifier.padding(bottom=8.dp)),verticalAlignment=Alignment.CenterVertically) {
+                        when(tab) {
+                            MainTab.MEDITATE -> PresetMenu(store, Modifier.weight(1f))
+                            MainTab.HISTORY -> Segments(Modifier.weight(1f)) {
+                                listOf(false to uiText("Week", "Vecka"),true to uiText("Month", "Månad")).forEach { (isMonth,label) ->
+                                    Segment(label,historyMonth==isMonth,role=Role.Tab) {historyMonth=isMonth}
+                                }
+                            }
+                            MainTab.BLOCK -> Spacer(Modifier.weight(1f))
+                        }
+                        // Glyphs, not their larger touch targets, line up with the cards below.
+                        Row(Modifier.offset(x=12.dp)) {
+                            if(tab==MainTab.BLOCK && blockAllRemaining>0 && !monitoring) IconAction(Mark.INFO,uiText("Blocking status", "Blockeringsstatus")) {sheet="blocking_status"}
+                            if(tab==MainTab.HISTORY) IconAction(Mark.INFO,uiText("About history", "Om historiken")) { sheet="history_info" }
+                            IconAction(Mark.SETTINGS,uiText("Settings", "Inställningar")) { sheet="settings" }
+                        }
                     }
                     tabStates.SaveableStateProvider(tab) {
-                    if(tab==0) {
-                        BlockStatus(serviceReady,enabled,selected.size,monitoring,blockAllRemaining,
-                            onBlockAll={sheet="block_all"},
+                    if(tab==MainTab.BLOCK) {
+                        val searchInteraction = remember { MutableInteractionSource() }
+                        val searchFocused by searchInteraction.collectIsFocusedAsState()
+                        var returningToSearch by remember { mutableStateOf(false) }
+                        if (returningToSearch) {
+                            KeepSearchKeyboardHidden()
+                            if (sheet == null && LocalWindowInfo.current.isWindowFocused) {
+                                SideEffect { returningToSearch = false }
+                            }
+                        }
+                        if (!searching) BlockStatus(serviceReady,enabled,selected.size,monitoring,blockAllRemaining,
+                            onBlockAll={
+                                // This control is only available with the keyboard already down.
+                                returningToSearch = searchFocused
+                                sheet="block_all"
+                            },
                             onSetup={ sheet="access" },
                             onStatus={sheet="blocking_status"},
                             onToggle={store.enable(!enabled)})
-                        Spacer(Modifier.height(16.dp))
+                        if (!searching) Spacer(Modifier.height(8.dp))
                         AppsScreen(apps,selected,loading,dailyOpens,allowances,onSelect=store::select,onSettings={appToEdit=it},
+                            searchInteraction=searchInteraction,
                             modes=modes,repeatUsage=(repeatWindows.keys+modes.keys).associateWith {store.repeatUsage(it)},
-                            dailyUsage=selected.associateWith {links.usage(it,dailyOpens,allowances[it] ?: DEFAULT_DAILY_ALLOWANCE)},links=links)
+                            dailyUsage=selected.associateWith {links.usage(it,dailyOpens,allowances[it] ?: DEFAULT_DAILY_ALLOWANCE)},links=links,
+                            unlocked=if (blockAllRemaining == 0L && enabled && monitoring) liveUnlocks else emptySet())
                     }
-                    else if(tab==1) HistoryScreen(store,usageReady,onUsageAccess={sheet="usage_history"})
-                    else MeditationScreen(minutes,interval,session,GuidedMeditations.find(guidedAudioId),
+                    else if(tab==MainTab.HISTORY) HistoryScreen(store,usageReady,historyMonth,onUsageAccess={sheet="usage_history"})
+                    else MeditationScreen(minutes,intervalDisplay,session,GuidedMeditations.find(guidedAudioId),
                         onTime={sheet="time"},onInterval=store::intervalSeconds,onChimes={sheet="chimes"},
                         onPreset=store::duration,onStart=::startTimer,
                         onPause={ MeditationService.command(context,MeditationService.PAUSE) },
                         onStop={ MeditationService.command(context,MeditationService.STOP) },failure=timerFailure,
                         onFailureDetails={sheet="timer_status"},
-                        guidedPauseSeconds=guidedPauseSeconds,onGuidedPause={store.guidedPauseSeconds(it)})
+                        guidedPauseSeconds=guidedPauseSeconds,guidanceSections=guidanceSections,preview=preview,
+                        onGuidedShortcut={store.guidedShortcut(it)})
                     }
                 }
             }
@@ -217,21 +291,23 @@ fun BreathApp(meditationRequest: Int = 0) {
                 }
             }
             "reminders" -> ReminderPicker(onBack = backToSettings, onDismiss = closeSheet)
-            "block_all" -> BlockAllPicker(apps,loading,exceptions,store.blockAllMinutes,store.blockAllRemaining(),serviceReady,
+            "block_all" -> BlockAllPicker(apps,loading,exceptions,store.blockAllMinutes,blockAllRemaining,serviceReady,
                 onDismiss={sheet=null},onSetup={sheet="access"},
                 onMinutesChange=store::blockAllMinutes,
                 onToggleException=store::toggleException,
                 onStart={duration ->
                     if(store.blockAllRemaining()==0L) store.startBlockAll(duration,store.exceptions.value)
+                    blockAllRemaining = store.blockAllRemaining()
                     AppPauseService.reconcile(context); sheet=null
-                },onRemove={store.stopBlockAll(); AppPauseService.reconcile(context); sheet=null})
+                },onRemove={store.stopBlockAll(); blockAllRemaining=0L; AppPauseService.reconcile(context); sheet=null})
             "history_info", "usage_history" -> SettingsSheet(onDismissRequest={sheet=null}) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=28.dp).padding(bottom=28.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     BreathIcon(Mark.HISTORY)
-                    Text(uiText("Meditation streaks count days with a completed meditation, allowing the configured calendar-day gap between meditations (3 days by default). For example, Monday and Thursday stay connected. Missed days add no streak days. Register meditation adds an outside-app completion on your chosen date, with Undo for the latest registration. It counts for streaks, sessions and reminder eligibility without adding minutes. Time in app includes actual running time from completed and stopped sessions, excluding pauses, split at local midnight.", "Meditationssviten räknar dagar med en slutförd meditation. Det får gå ett visst antal kalenderdagar mellan passen, tre som standard. Måndag och torsdag hör då till samma svit. Överhoppade dagar räknas inte. Med Registrera meditation kan du lägga till ett pass utanför appen på valfritt datum och ångra den senaste registreringen. Passet räknas för sviter, antal pass och påminnelser men lägger inte till minuter. Tid i appen räknar aktiv tid för slutförda och avbrutna pass, utan pauser. Tiden delas upp vid lokal midnatt."),lineHeight=24.sp)
+                    Text(uiText("Meditation streaks count days with a completed meditation, allowing the configured calendar-day gap between meditations (3 days by default). For example, Monday and Thursday stay connected. Missed days add no streak days. Use Register meditation to add an outside session or remove one by date. Undo appears briefly after each change. These sessions count for streaks, session totals and reminders without adding minutes. Time in app includes actual running time from completed and stopped sessions, excluding pauses, split at local midnight.", "Meditationssviten räknar dagar med en slutförd meditation. Det får gå ett visst antal kalenderdagar mellan passen, tre som standard. Måndag och torsdag hör då till samma svit. Överhoppade dagar räknas inte. Under Registrera meditation kan du lägga till eller ta bort ett pass utanför appen genom att välja datum. Ångra visas en kort stund efter varje ändring. Passen räknas för sviter, antal pass och påminnelser men lägger inte till minuter. Tid i appen räknar aktiv tid för slutförda och avbrutna pass, utan pauser. Tiden delas upp vid lokal midnatt."),lineHeight=24.sp)
                     Text(uiText("Limit streaks grow after each completed monitored day within limits. An over-limit approval breaks the streak that day. In Repeat opens, Not now, Back and an unfinished Task unlock preserve the streak, and those attempts still count toward total opens. Total opens combines Usage limits approvals and Repeat opens visits. Missing or unmonitored days cannot extend a streak. Saved outcomes from earlier versions may include declined repeat attempts.", "Sviten för användningsgränser växer efter varje avslutad dag med övervakning då du höll dig inom gränserna. Ett godkännande över gränsen bryter sviten samma dag. Vid Upprepade öppningar behåller du sviten om du väljer Inte nu, går tillbaka eller avbryter upplåsningsuppgiften. Försöken räknas ändå som öppningar. Antalet öppningar omfattar godkännanden vid Användningsgränser och besök vid Upprepade öppningar. Dagar utan data eller övervakning förlänger inte sviten. Äldre resultat kan även omfatta nekade försök till upprepade öppningar."),color=Quiet,lineHeight=24.sp)
                     Text(uiText("App time uses Android's available daily foreground-app totals, including One Breath and Settings, excluding Home, keyboards and system permission UI. Usage access is required; overlays are not required for history. Figures can be delayed, unavailable, or differ from screen time, especially in multi-window. Missing data is shown as a dash. Daily totals are saved locally when you view History; older Android data may expire between visits.", "Apptid använder Androids tillgängliga dagssummor för appar i förgrunden, även One Breath och Inställningar. Startskärmen, tangentbord och systemets behörighetsrutor räknas inte. Historik kräver åtkomst till användningsdata men inte rätt att visas ovanpå andra appar. Siffrorna kan vara fördröjda, saknas eller avvika från skärmtiden, särskilt vid flera fönster. Ett streck betyder att data saknas. Dagssummor sparas lokalt när du öppnar Historik. Äldre Android-data kan försvinna mellan besöken."),color=Quiet,lineHeight=24.sp)
-                    Text(uiText("Week and Month show 7 or 30 days. Tap a bar for its day, use the arrows for earlier periods. Delta compares equal periods and is shown only with complete data and a nonzero previous total; today is partial. Only daily totals are retained, with no event timeline, screen content, account or uploads.", "Vecka och Månad visar 7 respektive 30 dagar. Tryck på en stapel för att välja dag och använd pilarna för tidigare perioder. Förändringen jämför lika långa perioder och visas bara om alla data finns och föregående summa inte är noll. Dagens värde är preliminärt. Bara dagssummor sparas. Det finns ingen händelselogg, skärminspelning, kontokoppling eller uppladdning."),color=Quiet,lineHeight=24.sp)
+                    Text(uiText("Week and Month show 7 or 30 days. Tap a bar for its day, use the arrows for earlier periods. Delta compares equal periods and is shown only with complete data and a nonzero previous total. Today is partial. App usage stays in daily totals on this device.", "Vecka och Månad visar 7 respektive 30 dagar. Tryck på en stapel för att välja dag och använd pilarna för tidigare perioder. Förändringen jämför lika långa perioder och visas bara om alla data finns och föregående summa inte är noll. Dagens värde är preliminärt. Appanvändning sparas som dagssummor på enheten."),color=Quiet,lineHeight=24.sp)
+                    Text(uiText("When Calendars is installed, sharing is on by default. One Breath saves the practice, start and end of completed sessions for Calendars. Turn sharing off in Settings to hide past entries and stop saving new ones. Daily totals stay here.", "När Calendars är installerad är delning på som standard. One Breath sparar övning, starttid och sluttid för slutförda pass åt Calendars. Stäng av delning i Inställningar för att dölja tidigare pass och sluta spara nya. Dagssummorna finns kvar här."),color=Quiet,lineHeight=24.sp)
                     if(sheet=="usage_history") Button(onClick={
                         runCatching {context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:${context.packageName}")))}
                             .onFailure {context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}
@@ -239,7 +315,8 @@ fun BreathApp(meditationRequest: Int = 0) {
                     },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {Text(uiText("Usage access", "Åtkomst till användningsdata"))}
                 }
             }
-            "chimes", "time_chimes" -> ChimePicker(chimes, chimeEvent, session.status == TimerStatus.RUNNING, onDismiss={sheet=if(sheet=="time_chimes") "time" else null},
+            "chimes", "time_chimes" -> ChimePicker(chimes, chimeEvent, session.status == TimerStatus.RUNNING,
+                intervalEnabled = intervalDisplay > 0, onDismiss={sheet=if(sheet=="time_chimes") "time" else null},
                 onEventChange=store::chimeEvent, onChange=store::chimes)
             "time" -> MeditationTimeEditor(store, onDismiss={sheet=null}, onChimes={sheet="time_chimes"})
             "access", "settings_access" -> SettingsChildSheet(backToSettings.takeIf { sheet == "settings_access" }, closeSheet) {
@@ -249,16 +326,31 @@ fun BreathApp(meditationRequest: Int = 0) {
                         color=Paper,fontSize=16.sp,lineHeight=25.sp,modifier=Modifier.padding(vertical=24.dp))
                     Text(uiText("Pauses stay on when One Breath is closed and restart after reboot or an app update. Queries sleep while the screen is off. In Background settings, allow unrestricted battery use and, if your phone offers it, auto-start. Detection can still be delayed. After force-stop or Android’s Stop control, reopen One Breath.", "Pauserna fortsätter när One Breath stängs och startar igen efter omstart eller uppdatering. Inga kontroller görs när skärmen är släckt. Tillåt obegränsad batterianvändning och, om det finns, automatisk start i bakgrundsinställningarna. Identifieringen kan ändå dröja. Öppna One Breath igen efter tvångsstopp eller om du har valt Stoppa i Android."),color=Quiet,lineHeight=23.sp)
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick={
+                    fun reviewAccess() {
                         val action=if(!usageReady) Settings.ACTION_USAGE_ACCESS_SETTINGS else Settings.ACTION_MANAGE_OVERLAY_PERMISSION
                         runCatching { context.startActivity(Intent(action,Uri.parse("package:${context.packageName}"))) }
                             .onFailure { context.startActivity(Intent(action)) }
-                    },modifier=Modifier.fillMaxWidth().height(60.dp),shape=RoundedCornerShape(22.dp)) {
-                        Text(if(!usageReady) uiText("Usage access", "Åtkomst till användningsdata") else if(!overlayReady) uiText("Display over apps", "Visa ovanpå andra appar") else uiText("Review access", "Kontrollera behörigheter"))
-                        Spacer(Modifier.width(12.dp)); BreathIcon(Mark.ARROW,color=Ink)
                     }
-                    if(serviceReady) {
-                        TextButton(onClick={ store.enable(true); AppPauseService.reconcile(context); sheet=if (sheet=="settings_access") "settings" else null },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(uiText("Done", "Klar")) }
+                    val accessLabel = if (!usageReady) uiText("Usage access", "Åtkomst till användningsdata")
+                        else uiText("Display over other apps", "Visa ovanpå andra appar")
+                    Button(onClick={
+                        if (!serviceReady) reviewAccess()
+                        else {
+                            store.enable(true)
+                            AppPauseService.reconcile(context)
+                            sheet=if (sheet=="settings_access") "settings" else null
+                        }
+                    },modifier=Modifier.fillMaxWidth().heightIn(min=60.dp),shape=RoundedCornerShape(22.dp)) {
+                        if (serviceReady) Text(uiText("Done", "Klar"))
+                        else {
+                            Text(accessLabel, Modifier.weight(1f, fill=false), textAlign=TextAlign.Center)
+                            Spacer(Modifier.width(12.dp))
+                            BreathIcon(Mark.ARROW,color=Ink)
+                        }
+                    }
+                    if(serviceReady) TextButton(onClick=::reviewAccess, modifier=Modifier.heightIn(min=48.dp)) {
+                        Text(accessLabel, Modifier.weight(1f, fill=false))
+                        BreathIcon(Mark.ARROW)
                     }
                 }
             }
@@ -270,6 +362,11 @@ fun BreathApp(meditationRequest: Int = 0) {
                     }
                     SettingsRow(Mark.PREVIEW,uiText("Preview Block", "Förhandsvisa blockering")) { sheet="preview" }
                     SettingsRow(Mark.BELL,uiText("Reminders", "Påminnelser")) { sheet="reminders" }
+                    if (remember(context, reload) { context.calendarInstalled() }) {
+                        val sharing by store.calendarSharing.collectAsStateWithLifecycle()
+                        SettingsToggle(uiText("Share meditation history with Calendars", "Dela meditationshistorik med Calendars"),
+                            sharing, Mark.HISTORY, store::shareMeditations)
+                    }
                     Spacer(Modifier.height(20.dp))
                     SettingsRow(Mark.SHIELD,uiText("Background settings", "Bakgrundsinställningar")) { sheet="settings_background" }
                     if(Build.VERSION.SDK_INT<33) SettingsRow(Mark.MUTE,uiText("Notifications", "Aviseringar")) {
@@ -299,14 +396,14 @@ fun BreathApp(meditationRequest: Int = 0) {
                     Text(uiText("Usage limits gives each new visit a pause. Set its daily allowance, unlock duration and optional Task unlock in the app settings. Presets show opens per day / minutes unlocked: 5/1 means five opens with a one-minute unlock each. Task unlock asks for five multiplication or exact-division answers in a row after Open App; a mistake resets progress. Not now or Back leaves without unlocking. Answers are not saved. Only completing the task counts an open and starts the unlock window. With Task unlock off, Open App unlocks immediately. Reopening during the window adds no count or pause; a continuous visit stays open after expiry. At the daily maximum, Open App turns red and says Maximum reached; it remains available. Counters reset at local midnight. History saves local daily totals and streaks.", "Användningsgränser ger en paus vid varje nytt besök. Ställ in dagsgräns, upplåsningstid och eventuell uppgift för upplåsning i appens inställningar. Förvalen visar öppningar per dag och upplåsta minuter. 5/1 betyder fem öppningar med en minuts upplåsning per gång. Med uppgift för upplåsning behöver du efter Öppna appen svara rätt fem gånger i rad på multiplikationer eller divisioner som går jämnt upp. Fel svar nollställer räknaren. Inte nu eller Tillbaka lämnar utan att låsa upp. Svaren sparas inte. Bara en slutförd uppgift räknas som en öppning och startar upplåsningen. Utan uppgift låser Öppna appen upp direkt. Om du återvänder under upplåsningen blir det ingen ny paus eller öppning. Ett pågående besök fortsätter när tiden går ut. Vid dagsgränsen blir Öppna appen röd och visar Gränsen är nådd, men går fortfarande att använda. Räknarna nollställs vid lokal midnatt. Historik sparar dagssummor och sviter lokalt."),color=Quiet,lineHeight=23.sp)
                     Text(uiText("Repeat opens counts returns to each app while regular blocking is on. The first open starts a fixed time window. A 5-open limit in 10 minutes lets the first five through and pauses on the sixth. Open App, or completing Task unlock, marks the day over limit and ignores further pauses until that same window ends. The open padlock and remaining time beside Open App show how long. Returns while ignored still count, as do attempts declined with Not now or Back. At expiry the counter and any pending pause clear. Editing the repeat rule, changing modes, removing the app or rebooting clears its window. One Breath stores each app’s active window and daily totals. Switching back retains the daily allowance and unlock duration.", "Upprepade öppningar räknar återbesök i varje app medan vanlig blockering är aktiv. Första öppningen startar en fast period. Med fem öppningar på tio minuter går de första fem igenom och den sjätte pausas. Öppna appen eller en slutförd upplåsningsuppgift markerar dagen som över gränsen och hoppar över pauser tills samma period tar slut. Det öppna hänglåset och tiden bredvid Öppna appen visar hur länge. Även återbesök under upplåsningen och försök som avvisas med Inte nu eller Tillbaka räknas. När perioden tar slut rensas räknaren och en eventuell paus. Ändrar du regeln, byter läge, tar bort appen eller startar om telefonen nollställs perioden. One Breath sparar varje apps aktiva period och dagssummor. Dagsgränsen och upplåsningstiden finns kvar om du byter tillbaka."),color=Quiet,lineHeight=23.sp)
                     Text(uiText("Usage access and display over apps are needed for pauses. Android may delay detection or stop monitoring to save power. Some apps hide overlays. Notification previews, split screen and picture-in-picture aren’t blocked.", "Pauser kräver åtkomst till användningsdata och behörighet att visas ovanpå andra appar. Android kan fördröja upptäckten eller stoppa övervakningen för att spara batteri. Vissa appar döljer överlägg. Förhandsvisningar av aviseringar, delad skärm och bild i bild blockeras inte."),color=Quiet,lineHeight=23.sp)
-                    Text(uiText("Choose sounds and optional vibrations separately for Start, Interval and End in Chimes. Tap the bell beside the interval slider, or beside the total in time settings with the Chimes type selected. Start, Interval and End share one list. Use each section’s plus to preview and add any of the 24 sounds, including the same sound more than once. Drag a row by its grip to reorder it or move it to another section. Each row has Play/Stop and Remove. Sounds and vibrations rotate in their visible order, with a separate saved position for each section. Editing a list restarts only its rotation; previews do not advance it. An empty section is silent. In the add view, choose the sound or vibration icon. Vibrations occupy their own positions in the sequence, so the fourth interval entry can be a vibration. Existing paired sound/vibration choices stay paired when updating. Changes save immediately. Gong starts fuller, settles, then fades slowly over 32 seconds. Temple is a rounded 28-second bell; Singing bowl has gently pulsing overtones over 32 seconds; Shimmer is a brighter 30-second metallic tone. A new cue replaces the previous sound, so choose an interval longer than its fade to hear the whole tail. Removing every entry makes a section silent; interval Off skips the whole interval sequence. Changes apply to the next cue. Previews are available while the timer is not running. Resuming stays quiet. Vibration strength and Wave’s fade depend on your device; Android vibration settings and Do Not Disturb can suppress it. Timer bells and Chimes previews use alarm volume. Guided narration and its start/end bells use media volume and your selected media output. On Meditate, volume buttons adjust media volume for guided practices and alarm volume for timers. Sound still depends on device volume and Do Not Disturb settings. The timer keeps running with the screen off. Each seed around the timer is a sixtieth of the session and drifts off as time passes; blue seeds mark interval chimes.", "Under Signaler väljer du ljud och valfria vibrationer för Start, Intervall och Slut. Tryck på klockan vid intervallreglaget eller vid totaltiden i tidsinställningarna när Signaler är valt. Alla tre delar finns i samma lista. Tryck på plus i en del för att förhandslyssna och lägga till något av de 24 ljuden, även samma ljud flera gånger. Dra i handtaget för att ändra ordningen eller flytta en rad till en annan del. Varje rad har Spela upp, Stoppa och Ta bort. Ljud och vibrationer spelas i den ordning de visas. Varje del minns sin plats. Redigering börjar om från början i just den delen. Förhandslyssning flyttar inte fram positionen. En tom del är tyst. Välj ljud- eller vibrationsikonen när du lägger till något. Vibrationer har egna platser, så exempelvis den fjärde intervallsignalen kan vara en vibration. Äldre kombinationer av ljud och vibration behålls. Ändringar sparas direkt. Gong börjar fylligt, lugnar sig och klingar av under 32 sekunder. Tempel är en mjuk klockton på 28 sekunder, Klangskål har svagt pulserande övertoner i 32 sekunder och Skimmer är en ljusare metallisk ton på 30 sekunder. En ny signal ersätter den förra. Välj ett intervall längre än efterklangen om du vill höra hela ljudet. Ta bort alla poster för att tysta en del. Intervall Av hoppar över hela intervallföljden. Ändringar gäller från nästa signal. Du kan förhandslyssna när timern inte går. Ingen signal spelas vid återupptagning. Vibrationsstyrka och avtoningen i Våg beror på telefonen. Vibrationsinställningar och Stör ej kan tysta dem. Timern och förhandslyssningen använder larmvolymen. Guidning och dess start- och slutsignaler använder medievolymen och vald ljudutgång. Under Meditera styr volymknapparna medievolymen vid guidning och larmvolymen vid timer. Ljudet påverkas av volymen och Stör ej. Timern fortsätter med släckt skärm. Varje frö runt timern motsvarar en sextiondel av passet och glider iväg med tiden. Blå frön markerar intervallsignaler."),color=Quiet,lineHeight=23.sp)
+                    Text(uiText("Choose sounds and optional vibrations separately for Start, Interval and End in Chimes. Tap the bell beside the interval slider, or beside the total in time settings with the Chimes type selected. Start, Interval and End share one list. Use each section’s plus to preview and add any of the 24 sounds, including the same sound more than once. Drag a row by its grip to reorder it or move it to another section. Each row has Play/Stop and Remove. Sounds and vibrations rotate in their visible order, with a separate saved position for each section. Editing a list restarts only its rotation; previews do not advance it. An empty section is silent. In the add view, choose the sound or vibration icon. Vibrations occupy their own positions in the sequence, so the fourth interval entry can be a vibration. Existing paired sound/vibration choices stay paired when updating. Changes save immediately. Gong starts fuller, settles, then fades slowly over 32 seconds. Temple is a rounded 28-second bell; Singing bowl has gently pulsing overtones over 32 seconds; Shimmer is a brighter 30-second metallic tone. A new cue replaces the previous sound, so choose an interval longer than its fade to hear the whole tail. Removing every entry makes a section silent; interval Off skips the whole interval sequence. Changes apply to the next cue. Previews are available while the timer is not running. Resuming stays quiet. Vibration strength and Wave’s fade depend on your device; Android vibration settings and Do Not Disturb can suppress it. Chimes, previews and guided meditations play through your selected media output. On Meditate, the volume buttons adjust media volume. Do Not Disturb can mute playback. The timer keeps running with the screen off. Each seed around the timer is a sixtieth of the session and drifts off as time passes; blue seeds mark interval chimes.", "Under Signaler väljer du ljud och valfria vibrationer för Start, Intervall och Slut. Tryck på klockan vid intervallreglaget eller vid totaltiden i tidsinställningarna när Signaler är valt. Alla tre delar finns i samma lista. Tryck på plus i en del för att förhandslyssna och lägga till något av de 24 ljuden, även samma ljud flera gånger. Dra i handtaget för att ändra ordningen eller flytta en rad till en annan del. Varje rad har Spela upp, Stoppa och Ta bort. Ljud och vibrationer spelas i den ordning de visas. Varje del minns sin plats. Redigering börjar om från början i just den delen. Förhandslyssning flyttar inte fram positionen. En tom del är tyst. Välj ljud- eller vibrationsikonen när du lägger till något. Vibrationer har egna platser, så exempelvis den fjärde intervallsignalen kan vara en vibration. Äldre kombinationer av ljud och vibration behålls. Ändringar sparas direkt. Gong börjar fylligt, lugnar sig och klingar av under 32 sekunder. Tempel är en mjuk klockton på 28 sekunder, Klangskål har svagt pulserande övertoner i 32 sekunder och Skimmer är en ljusare metallisk ton på 30 sekunder. En ny signal ersätter den förra. Välj ett intervall längre än efterklangen om du vill höra hela ljudet. Ta bort alla poster för att tysta en del. Intervall Av hoppar över hela intervallföljden. Ändringar gäller från nästa signal. Du kan förhandslyssna när timern inte går. Ingen signal spelas vid återupptagning. Vibrationsstyrka och avtoningen i Våg beror på telefonen. Vibrationsinställningar och Stör ej kan tysta dem. Signaler, förhandslyssning och guidade meditationer spelas upp via vald medieutgång. Under Meditera styr volymknapparna medievolymen. Stör ej kan tysta ljudet. Timern fortsätter med släckt skärm. Varje frö runt timern motsvarar en sextiondel av passet och glider iväg med tiden. Blå frön markerar intervallsignaler."),color=Quiet,lineHeight=23.sp)
                     Text(uiText("Try following a tone as it changes: its layers, pulses, and the point where it blends into surrounding sound. Notice the sense of sound being near or far, inside or outside, without needing an answer. Let attention rest in the quiet afterward. These are original synthesized listening cues; their names describe the sound, not recordings of traditional instruments or special therapeutic frequencies.", "Följ gärna hur en ton förändras. Lyssna på lagren, pulserna och ögonblicket då tonen smälter in i omgivningen. Lägg märke till om ljudet känns nära eller långt borta, inuti eller utanför, utan att behöva hitta något svar. Låt uppmärksamheten vila i tystnaden efteråt. Ljuden är specialgjorda syntetiska toner. Namnen beskriver hur de låter. De är inga inspelningar av traditionella instrument och har inga särskilda terapeutiska frekvenser."),color=Quiet,lineHeight=23.sp)
                     Text(uiText("Optional meditation reminders are in Settings → Reminders. Add separate day counts and local times; 0 days checks whether you completed a meditation today. Each rule repeats daily once its count is reached, until a completed session. About reminders explains timing and notification permission.", "Valfria meditationspåminnelser finns under Inställningar → Påminnelser. Lägg till olika dagantal och lokala tider. Noll dagar kontrollerar om du har mediterat i dag. Varje regel upprepas dagligen när gränsen är nådd tills du slutför ett pass. Om påminnelser förklarar tider och aviseringsbehörighet."),color=Quiet,lineHeight=23.sp)
                     Text(if(Build.VERSION.SDK_INT>=33)
                         uiText("Only enabling reminders asks for notification permission. Without it, timer and app-pause notices stay hidden. With it, use the Timer notifications and App-pause notifications shortcuts in About reminders to hide those categories in Android settings while keeping reminders. Android may still show One Breath in active apps while pauses or a timer are running. Stop them here or through Android’s active apps control.", "Bara påminnelser begär aviseringsbehörighet. Utan den döljs aviseringar för timern och app-pauser. Med behörighet kan du använda genvägarna Timeraviseringar och Aviseringar om app-pauser under Om påminnelser för att dölja kategorierna i Android och behålla påminnelserna. Android kan ändå visa One Breath bland aktiva appar när pauser eller timern är igång. Stoppa dem här eller via Androids kontroll för aktiva appar.")
                         else uiText("To hide notifications, turn them off in Notifications in settings. Pauses and the timer keep running; use this app to stop them.", "Stäng av aviseringar under Aviseringar i inställningarna om du vill dölja dem. Pauser och timer fortsätter. Stoppa dem i appen."),color=Quiet,lineHeight=23.sp)
-                    Text(uiText("Tap the meditation name at the top to switch. Each meditation remembers your current edits. The upload-file icon resets it to its saved setup; the download-file icon saves the current setup. Plus copies the current setup as NEW MEDITATION. Use the pen to rename; names keep when you tap outside or press Enter. Delete appears while naming and asks first. Every preset can be deleted. Deleting keeps the current setup usable; Undo restores the latest deletion. Choose Chimes or any guided practice in time settings to recreate any type. Switching stops the current session and leaves the selected setup ready for Play.", "Tryck på meditationens namn högst upp för att byta. Varje meditation minns dina ändringar. Ikonen med pil upp återställer sparade inställningar. Ikonen med pil ned sparar aktuella inställningar. Plus kopierar inställningarna till NY MEDITATION. Använd pennan för att byta namn. Det sparas när du trycker utanför eller på Retur. Ta bort visas när du redigerar namnet och kräver bekräftelse. Alla förval kan tas bort. Nuvarande inställningar går fortfarande att använda. Ångra återställer det senast borttagna förvalet. Välj Signaler eller en guidad övning i tidsinställningarna för att återskapa en typ. Ett byte stoppar det pågående passet och gör det valda förvalet redo att startas."),color=Quiet,lineHeight=23.sp)
-                    Text(uiText("Breath, Vision, Sound and Together start at ten minutes. Body Scan starts at fourteen. Glen guides all five. You can also choose Henry for Breath and Body Scan. Each new session varies the wording where alternatives are available. Pause and Resume keep the same recording. Tap the clock to adjust the pauses. Glen’s pauses vary by step. Even at zero, spoken phrases, listening cues and closing pauses stay intact. The clock shows an estimate until you start. A double chime marks the start and end.", "Andning, Syn, Ljud och Helhet börjar på tio minuter och Kroppsskanning på fjorton. Glen leder alla fem. Du kan också välja Henry för Andning och Kroppsskanning. Varje nytt pass varierar formuleringarna där det finns alternativ. Pausa och Fortsätt behåller samma inspelning. Tryck på klockan för att justera pauserna. Glens pauser varierar mellan stegen. Även vid noll finns allt tal, alla ljud i övningen och avslutningspauserna kvar. Klockan visar en uppskattad tid tills du startar. En dubbelsignal markerar början och slutet."),color=Quiet,fontSize=14.sp)
+                    Text(uiText("Tap the name at the top to load a preset. Loading stops the session and replaces your edits. Save as new preset gives the current setup its own name. Use the pen to rename or delete a preset. Undo restores the latest deletion. Tap the clock, then the download icon to save a WAV with pauses and chimes. Vibration steps are silent.", "Tryck på namnet högst upp för att ladda ett förval. Det stoppar passet och ersätter dina ändringar. Spara som nytt förval ger inställningarna ett eget namn. Använd pennan för att byta namn eller ta bort ett förval. Ångra återställer det senast borttagna förvalet. Tryck på klockan och sedan på nedladdningsikonen för att spara en WAV-fil med pauser och signaler. Vibrationssteg är tysta."),color=Quiet,lineHeight=23.sp)
+                    Text(uiText("Breath, Vision, Sound and Split attention start at ten minutes. Body Scan starts at fourteen. Glen guides all five. You can also choose Henry for Breath and Body Scan. Each new session varies the wording where alternatives are available. Pause and Resume keep the same recording. Tap the clock to adjust the pauses. Glen’s pauses vary by step. Even at zero, spoken phrases, listening cues and closing pauses stay intact. The clock shows an estimate until you start. A double chime marks the start and end.", "Andning, Syn, Ljud och Delad uppmärksamhet börjar på tio minuter och Kroppsskanning på fjorton. Glen leder alla fem. Du kan också välja Henry för Andning och Kroppsskanning. Varje nytt pass varierar formuleringarna där det finns alternativ. Pausa och Fortsätt behåller samma inspelning. Tryck på klockan för att justera pauserna. Glens pauser varierar mellan stegen. Även vid noll finns allt tal, alla ljud i övningen och avslutningspauserna kvar. Klockan visar en uppskattad tid tills du startar. En dubbelsignal markerar början och slutet."),color=Quiet,fontSize=14.sp)
                     LanguageChoice()
                 }
             }
@@ -338,7 +435,8 @@ private fun SettingsChildSheet(onBack: (() -> Unit)?, onDismiss: () -> Unit, con
     SettingsSheet(onDismissRequest = onDismiss) {
         if (onBack != null) {
             BackHandler(onBack = onBack)
-            IconAction(Mark.BACK, uiText("Back to settings", "Tillbaka till inställningar"), Modifier.padding(start=settingsInset()), onClick=onBack)
+            // The chevron, 21dp inside its target, starts on the same edge as the text below.
+            IconAction(Mark.BACK, uiText("Back to settings", "Tillbaka till inställningar"), Modifier.padding(start=4.dp), onClick=onBack)
         }
         content()
     }
@@ -347,9 +445,9 @@ private fun SettingsChildSheet(onBack: (() -> Unit)?, onDismiss: () -> Unit, con
 @Composable
 private fun SettingsRow(mark: Mark,label: String,action: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=60.dp).clickable(role=Role.Button, onClick=action),verticalAlignment=Alignment.CenterVertically) {
-        BreathIcon(mark,modifier=Modifier.padding(end=12.dp))
-        Text(label,Modifier.weight(1f))
-        Box(Modifier.width(48.dp),contentAlignment=Alignment.Center) { BreathIcon(Mark.ARROW,color=Quiet) }
+        BreathIcon(mark,modifier=Modifier.padding(end=16.dp))
+        Text(label,Modifier.weight(1f).padding(end=12.dp))
+        BreathIcon(Mark.ARROW,modifier=Modifier.offset(x=8.dp),color=Quiet)
     }
 }
 
@@ -357,16 +455,10 @@ private fun SettingsRow(mark: Mark,label: String,action: () -> Unit) {
 private fun SettingsToggle(label: String,checked: Boolean,mark: Mark?=null,onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=60.dp).toggleable(checked,role=Role.Switch,onValueChange=onChange),
         verticalAlignment=Alignment.CenterVertically) {
-        if(mark!=null) BreathIcon(mark,modifier=Modifier.padding(end=12.dp))
-        Text(label,Modifier.weight(1f))
+        if(mark!=null) BreathIcon(mark,modifier=Modifier.padding(end=16.dp))
+        Text(label,Modifier.weight(1f).padding(end=12.dp))
         SettingsSwitch(checked)
     }
-}
-
-@Composable
-internal fun SettingsSwitch(checked: Boolean,modifier: Modifier=Modifier,onCheckedChange: ((Boolean) -> Unit)?=null) {
-    Switch(checked=checked,onCheckedChange=onCheckedChange,modifier=modifier,
-        colors=SwitchDefaults.colors(uncheckedThumbColor=Quiet,uncheckedTrackColor=Line,uncheckedBorderColor=Quiet))
 }
 
 /** Large on/off for blocking: the whole card is the control, the grass greys out when off. */
@@ -377,55 +469,73 @@ private fun BlockStatus(ready: Boolean,enabled: Boolean,count: Int,monitoring: B
     val on=state.active
     val stalled=ready && enabled && count>0 && !monitoring
     val title=when { !ready -> uiText("Set up blocking", "Ställ in blockering"); stalled -> uiText("Blocking stopped", "Blockeringen har stoppats"); enabled -> uiText("Blocking", "Blockering"); else -> uiText("Blocking off", "Blockering av") }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Surface(onClick=onBlockAll,shape=RoundedCornerShape(26.dp),color=if(remaining>0) Sage.copy(alpha=.08f) else Panel,
+    val compact = with(LocalDensity.current) {
+        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() < 370.dp || fontScale > 1.15f
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Surface(onClick=onBlockAll,shape=RoundedCornerShape(24.dp),color=if(remaining>0) Sage.copy(alpha=.08f) else Panel,
             border=BorderStroke(1.dp,if(remaining>0) Sage.copy(alpha=.28f) else Line),
-            modifier=Modifier.weight(.85f).semantics(mergeDescendants=true) {
+            modifier=Modifier.weight(.85f).fillMaxHeight().semantics(mergeDescendants=true) {
                 contentDescription=uiText("Block all", "Blockera allt")
                 stateDescription=if(remaining>0) (if (AppLanguage.swedish) "${blockAllTime(remaining)} kvar, ${if(monitoring) "aktiv" else "inte aktiv"}" else "${blockAllTime(remaining)} remaining, ${if(monitoring) "running" else "not running"}") else uiText("Off", "Av")
             }) {
-            Column(Modifier.heightIn(min=88.dp).padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,
+            val label=uiText("Block all", "Blockera allt")
+            val tint=if(remaining>0 && !monitoring) Quiet else Sage
+            if(compact) Column(Modifier.heightIn(min=80.dp).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)) {
-                if(remaining>0) Text(blockAllTime(remaining),fontSize=17.sp,color=if(monitoring) Sage else Quiet)
-                else BreathIcon(Mark.SHIELD,modifier=Modifier.size(22.dp))
-                Text(uiText("Block all", "Blockera allt"),fontSize=15.sp,textAlign=TextAlign.Center)
+                if(remaining>0) Text(blockAllTime(remaining),fontSize=17.sp,color=tint)
+                else BreathIcon(Mark.SHIELD)
+                Text(label,color=Paper,fontSize=15.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
+            } else Row(Modifier.heightIn(min=76.dp).padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                BreathIcon(Mark.SHIELD,color=tint)
+                Column(Modifier.weight(1f)) {
+                    Text(label,color=Paper,fontSize=15.sp,lineHeight=18.sp)
+                    if(remaining>0) Text(blockAllTime(remaining),fontSize=15.sp,lineHeight=18.sp,color=tint,modifier=Modifier.padding(top=2.dp))
+                }
             }
         }
-    Surface(onClick=if(!ready) onSetup else onToggle,shape=RoundedCornerShape(26.dp),color=if(on) Sage.copy(alpha=.08f) else Panel,
+    Surface(onClick=if(!ready) onSetup else onToggle,shape=RoundedCornerShape(24.dp),color=if(on) Sage.copy(alpha=.08f) else Panel,
         border=BorderStroke(1.dp,if(on) Sage.copy(alpha=.28f) else Line),
-        modifier=Modifier.weight(1.15f).semantics(mergeDescendants=true) {
+        modifier=Modifier.weight(1.15f).fillMaxHeight().semantics(mergeDescendants=true) {
             contentDescription=title
             if(ready) { role=Role.Switch; stateDescription=state.stateDescription }
         }) {
-        Row(Modifier.padding(12.dp).heightIn(min=64.dp),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end=6.dp)) {
-                Text(title,fontSize=15.sp,color=if(on || !ready) Paper else Quiet)
-                if(ready) Text((if (AppLanguage.swedish) "$count ${if(count==1) "app" else "appar"}" else "$count ${if(count==1) "app" else "apps"}"),fontSize=13.sp,color=Quiet,modifier=Modifier.padding(top=2.dp))
-            }
-            if(!ready) BreathIcon(Mark.ARROW,color=Sage)
+        val countLabel = if (AppLanguage.swedish) "$count ${if(count==1) "app" else "appar"}" else "$count ${if(count==1) "app" else "apps"}"
+        val control: @Composable () -> Unit = {
+            if(!ready) BreathIcon(Mark.ARROW,modifier=Modifier.offset(x=if(compact) 0.dp else 8.dp),color=Sage)
             else if(stalled) IconAction(Mark.INFO,uiText("Blocking status", "Blockeringsstatus"),onClick=onStatus)
             else Box(Modifier.alpha(if(enabled && !on) .5f else 1f)) {GrassSwitch(enabled)}
+        }
+        if (compact) {
+            Column(Modifier.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                Text(title,fontSize=15.sp,lineHeight=18.sp,color=if(on || !ready) Paper else Quiet,textAlign=TextAlign.Center)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(ready) Text(countLabel,Modifier.weight(1f,fill=false),fontSize=13.sp,lineHeight=16.sp,color=Quiet)
+                    control()
+                }
+            }
+        } else Row(Modifier.heightIn(min=76.dp).padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end=8.dp)) {
+                Text(title,fontSize=15.sp,lineHeight=18.sp,color=if(on || !ready) Paper else Quiet)
+                if(ready) Text(countLabel,fontSize=13.sp,lineHeight=18.sp,color=Quiet,modifier=Modifier.padding(top=2.dp))
+            }
+            control()
         }
     }
     }
 }
 
-/** A custom switch: the thumb is a small seed head that moves into a sage track. */
+// Android can restore the IME when the sheet gives focus back to the activity window.
+// Leave the text field focused, with its cursor and selection intact, through that handoff.
 @Composable
-fun GrassSwitch(on: Boolean) {
-    val position by animateFloatAsState(if(on) 1f else 0f,tween(220),label="switch")
-    Canvas(Modifier.size(width=58.dp,height=34.dp)) {
-        val r=size.height/2
-        drawRoundRect(lerp(Line,Sage,position),cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
-        val c=Offset(r+(size.width-2*r)*position,r)
-        drawCircle(lerp(Quiet,Ink,position),r-4.dp.toPx(),c)
-        val dot=lerp(Ink,Sage,position)
-        for(i in 0 until 8) {
-            val a=i*PI/4
-            drawLine(dot,Offset(c.x+cos(a).toFloat()*2.dp.toPx(),c.y+sin(a).toFloat()*2.dp.toPx()),
-                Offset(c.x+cos(a).toFloat()*7.dp.toPx(),c.y+sin(a).toFloat()*7.dp.toPx()),1.2.dp.toPx(),StrokeCap.Round)
-        }
-        drawCircle(dot,1.6.dp.toPx(),c)
+private fun KeepSearchKeyboardHidden() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val original = window.attributes.softInputMode
+        window.setSoftInputMode((original and SOFT_INPUT_MASK_STATE.inv()) or SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        onDispose { window.setSoftInputMode(original) }
     }
 }
 
@@ -433,30 +543,58 @@ fun GrassSwitch(on: Boolean) {
 internal fun AppsScreen(apps: List<InstalledApp>,selected: Set<String>,loading: Boolean,daily: DailyOpens,
     allowances: Map<String,Int>,onSelect: (String) -> Unit,onSettings: (String) -> Unit,exceptionMode: Boolean=false,showChosen: Boolean=true,
     modes: Map<String,BlockingMode> = emptyMap(),repeatUsage: Map<String,AppDailyUsage> = emptyMap(),
-    dailyUsage: Map<String,AppDailyUsage> = emptyMap(),links: LinkedApps = LinkedApps()) {
+    dailyUsage: Map<String,AppDailyUsage> = emptyMap(),links: LinkedApps = LinkedApps(), unlocked: Set<String> = emptySet(),
+    searchInteraction: MutableInteractionSource? = null) {
     var search by rememberSaveable { mutableStateOf("") }
+    var pendingPick by remember(search) { mutableStateOf<String?>(null) }
+    var hiddenPick by rememberSaveable(search, selected) { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tileHeight=if(exceptionMode) maxOf(64.dp,46.dp+with(LocalDensity.current) {14.sp.toDp()})
-            else maxOf(88.dp,56.dp+with(LocalDensity.current) {29.sp.toDp()})
-        val roomForRows=((maxHeight-172.dp)/(tileHeight+4.dp)).toInt().coerceIn(1,3)
+        val density = LocalDensity.current
+        val compact = !exceptionMode && maxHeight < 360.dp
+        val columns = if (!exceptionMode && (maxWidth - 28.dp) / 4 < with(density) { 13.sp.toDp() * 4 }) 3 else 4
+        val tileHeight = with(density) {
+            if(exceptionMode) maxOf(64.dp, 48.dp + 14.sp.toDp())
+            else (if(compact) 50.dp else 58.dp) + 14.sp.toDp() + 15.sp.toDp()
+        }
+        // Keep a full result under Search, including its label at the current text scale.
+        val reserve = with(density) { 32.dp + 24.sp.toDp() + 10.dp + (if(compact) 48.dp else 80.dp) + 16.sp.toDp() }
+        val roomForRows=((maxHeight-reserve-(if(compact) 16.dp else 32.dp))/(tileHeight+4.dp)).toInt().coerceIn(1,3)
         val exceptionRowCap=((maxHeight-256.dp)/(tileHeight+4.dp)).coerceIn(1f,2.33f)
         Column(Modifier.fillMaxSize()) {
             val chosen=apps.filter { it.packageName in selected }
+            // Keep the distinction when a tap moves an app across Search into the chosen grid.
+            // A filtered result should only be compared with the other matches.
+            val allLabels = if (showChosen && search.isEmpty()) remember(apps) { apps.map { it.label } } else null
             if(chosen.isNotEmpty() && showChosen) {
-                val totalRows=(chosen.size+3)/4
+                val chosenGrid = rememberLazyGridState()
+                val picked = pendingPick
+                if (picked != null && picked in selected) {
+                    LaunchedEffect(picked, chosen.size) {
+                        // Wait for the insertion to be laid out. A clipped counter alone
+                        // doesn't identify an app that sorted above the visible row.
+                        val layout = snapshotFlow { chosenGrid.layoutInfo }.first { it.totalItemsCount == chosen.size }
+                        val visible = layout.visibleItemsInfo.any {
+                            it.key == picked && it.offset.y + it.size.height / 2 in layout.viewportStartOffset until layout.viewportEndOffset
+                        }
+                        hiddenPick = picked.takeUnless { visible }
+                        pendingPick = null
+                    }
+                }
+                val chosenLabels = allLabels ?: remember(chosen) { chosen.map { it.label } }
+                val totalRows=(chosen.size+columns-1)/columns
                 val rows=if(exceptionMode) minOf(totalRows.toFloat(),exceptionRowCap)
                     else minOf(totalRows,roomForRows).toFloat()
-                Box(Modifier.fillMaxWidth().padding(top=if(exceptionMode) 8.dp else 0.dp,bottom=if(exceptionMode) 8.dp else 16.dp)) {
+                Box(Modifier.fillMaxWidth().padding(top=if(exceptionMode) 8.dp else 0.dp,bottom=if(exceptionMode || compact) 8.dp else 16.dp)) {
                 Surface(shape=RoundedCornerShape(24.dp),color=Panel,border=BorderStroke(1.dp,Line),modifier=Modifier.fillMaxWidth()) {
-                    LazyVerticalGrid(columns=GridCells.Fixed(4),modifier=Modifier.fillMaxWidth().height(rows*(tileHeight+4.dp)-4.dp+16.dp)
-                        .semantics {contentDescription=if(exceptionMode) uiText("Excluded apps", "Undantagna appar") else uiText("Chosen apps", "Valda appar")},contentPadding=PaddingValues(8.dp),
+                    LazyVerticalGrid(columns=GridCells.Fixed(columns),state=chosenGrid,modifier=Modifier.fillMaxWidth().height(rows*(tileHeight+4.dp)-4.dp+(if(compact) 8.dp else 16.dp))
+                        .semantics {contentDescription=if(exceptionMode) uiText("Excluded apps", "Undantagna appar") else uiText("Chosen apps", "Valda appar")},contentPadding=PaddingValues(horizontal=8.dp,vertical=if(compact) 4.dp else 8.dp),
                         horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(4.dp),overscrollEffect=null) {
                         items(chosen,key={it.packageName}) { app ->
                             val repeat=modes[app.packageName]==BlockingMode.REPEAT_OPENS
                             val usage=if(repeat) repeatUsage[app.packageName] ?: AppDailyUsage(0,DEFAULT_REPEAT_MAX)
                                 else dailyUsage[app.packageName] ?: daily.usage(app.packageName,allowances[app.packageName] ?: DEFAULT_DAILY_ALLOWANCE)
-                            AppTile(app,if(exceptionMode) null else usage,Modifier.fillMaxWidth().height(tileHeight),compact=true,
-                                actionDescription=if(exceptionMode) (if (AppLanguage.swedish) "Ta bort undantaget för ${app.label}" else "Remove exception ${app.label}") else null,dense=exceptionMode,repeat=repeat,
+                            AppTile(app,chosenLabels,if(exceptionMode) null else usage,Modifier.fillMaxWidth().height(tileHeight),compact=true,
+                                actionDescription=if(exceptionMode) (if (AppLanguage.swedish) "Ta bort undantaget för ${app.label}" else "Remove exception ${app.label}") else null,dense=exceptionMode,smallIcon=compact,repeat=repeat,unlocked=app.packageName in unlocked,
                                 linked=!exceptionMode && links.members(app.packageName).size>1) { onSettings(app.packageName) }
                         }
                     }
@@ -466,22 +604,41 @@ internal fun AppsScreen(apps: List<InstalledApp>,selected: Set<String>,loading: 
                         .padding(horizontal=6.dp).clearAndSetSemantics {})
                 }
             }
-            OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(22.dp),
+            OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),
+                interactionSource=searchInteraction,
                 placeholder={Text(uiText("Search", "Sök"),color=Quiet)},leadingIcon={ BreathIcon(Mark.SEARCH,color=Quiet) },
                 trailingIcon={ if(search.isNotEmpty()) IconAction(Mark.CLOSE,uiText("Clear search", "Rensa sökning")) {search=""} },
                 colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Line,focusedBorderColor=Sage,
                     unfocusedContainerColor=Panel,focusedContainerColor=Panel))
             if(loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=12.dp),color=Sage,trackColor=Line)
-            val filtered=apps.filter { it.packageName !in selected &&
+            val showChecks = exceptionMode && search.isNotBlank()
+            val filtered=apps.filter { (showChecks || it.packageName !in selected) &&
                 (it.label.contains(search,ignoreCase=true) || it.packageName.contains(search,ignoreCase=true)) }
+            val resultLabels = allLabels ?: remember(filtered) { filtered.map { it.label } }
             if(filtered.isEmpty() && !loading) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-                Text(if(search.isNotBlank()) uiText("No matches", "Inga träffar") else uiText("No more apps", "Inga fler appar"),fontSize=14.sp,color=Quiet)
+                val added = chosen.firstOrNull { it.packageName == hiddenPick }
+                if (added != null) {
+                    Text(uiText("${added.label} added", "${added.label} har lagts till"),
+                        modifier=Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        fontSize=14.sp,color=Sage,textAlign=TextAlign.Center)
+                } else if (pendingPick == null) {
+                    Text(if(search.isNotBlank()) uiText("No matches", "Inga träffar") else uiText("No more apps", "Inga fler appar"),fontSize=14.sp,color=Quiet)
+                }
             } else LazyVerticalGrid(columns=GridCells.Adaptive(if(exceptionMode) 60.dp else 72.dp),modifier=Modifier.fillMaxSize().semantics {contentDescription=uiText("Available apps", "Tillgängliga appar")},
                 horizontalArrangement=Arrangement.spacedBy(if(exceptionMode) 8.dp else 10.dp),verticalArrangement=Arrangement.spacedBy(if(exceptionMode) 8.dp else 12.dp),
                 contentPadding=PaddingValues(top=10.dp,bottom=24.dp),overscrollEffect=null) {
                 items(filtered,key={it.packageName}) { app ->
-                    AppTile(app,null,Modifier.fillMaxWidth(),compact=exceptionMode,
-                        actionDescription=if(exceptionMode) (if (AppLanguage.swedish) "Undanta ${app.label}" else "Exclude ${app.label}") else null,dense=exceptionMode) { onSelect(app.packageName) }
+                    val excluded = app.packageName in selected
+                    val action = when {
+                        !exceptionMode -> null
+                        excluded -> uiText("Remove exception ${app.label}", "Ta bort undantaget för ${app.label}")
+                        else -> uiText("Exclude ${app.label}", "Undanta ${app.label}")
+                    }
+                    AppTile(app,resultLabels,null,Modifier.fillMaxWidth(),compact=exceptionMode || compact,smallIcon=compact,
+                        actionDescription=action, checked=excluded.takeIf { showChecks },dense=exceptionMode) {
+                        if (!exceptionMode && search.isNotBlank() && filtered.size == 1) pendingPick = app.packageName
+                        onSelect(app.packageName)
+                    }
                 }
             }
         }
@@ -489,23 +646,29 @@ internal fun AppsScreen(apps: List<InstalledApp>,selected: Set<String>,loading: 
 }
 
 @Composable
-internal fun AppTile(app: InstalledApp,usage: AppDailyUsage?,modifier: Modifier,compact: Boolean=false,
-    actionDescription: String?=null,dense: Boolean=false,repeat: Boolean=false,linked: Boolean=false,checked: Boolean?=null,onClick: () -> Unit) {
+internal fun AppTile(app: InstalledApp,labels: List<String>,usage: AppDailyUsage?,modifier: Modifier,compact: Boolean=false,
+    actionDescription: String?=null,dense: Boolean=false,repeat: Boolean=false,linked: Boolean=false,checked: Boolean?=null,
+    smallIcon: Boolean=false,unlocked: Boolean=false,onClick: () -> Unit) {
     val maximum=usage?.let {if(repeat) it.exceeded else it.reached} == true
     Column(modifier.then(if(dense) Modifier.heightIn(min=64.dp) else Modifier).clip(RoundedCornerShape(18.dp))
         .background(if(checked==true) Sage.copy(alpha=.10f) else Color.Transparent)
         .semantics(mergeDescendants=true) {
             contentDescription=actionDescription ?: if(usage==null) (if (AppLanguage.swedish) "Lägg till ${app.label}" else "Add ${app.label}") else (if (AppLanguage.swedish) "Inställningar för ${app.label}" else "${app.label} settings")
-            if(usage!=null) stateDescription=(if(linked) uiText("Shared, ", "Gemensamt, ") else "")+(if(repeat) uiText("Repeat opens: ", "Upprepade öppningar: ") else uiText("Today: ", "I dag: "))+usage.counter + if(maximum) uiText(", maximum reached", ", gränsen är nådd") else ""
+            if(usage!=null) stateDescription=(if(linked) uiText("Shared, ", "Gemensamt, ") else "")+(if(repeat) uiText("Repeat opens: ", "Upprepade öppningar: ") else uiText("Today: ", "I dag: "))+usage.counter +
+                (if(maximum) uiText(", maximum reached", ", gränsen är nådd") else "") +
+                (if(unlocked) uiText(", unlocked", ", upplåst") else "")
         }.then(if(checked==null) Modifier.clickable(role=Role.Button,onClick=onClick)
             else Modifier.toggleable(value=checked,role=Role.Checkbox,onValueChange={onClick()}))
         .padding(vertical=if(compact) 4.dp else 8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.size(if(dense) 36.dp else if(compact) 44.dp else 60.dp),contentAlignment=Alignment.Center) {
-            Image(app.icon.asImageBitmap(),null,Modifier.size(if(dense) 36.dp else 44.dp).clip(RoundedCornerShape(if(dense) 10.dp else 12.dp)))
-            if(checked==true) BreathIcon(Mark.CHECK,modifier=Modifier.align(Alignment.BottomEnd).size(16.dp).background(Panel,CircleShape),color=Sage)
+        Box(Modifier.size(if(dense || smallIcon) 36.dp else if(compact) 44.dp else 60.dp),contentAlignment=Alignment.Center) {
+            Image(app.icon.asImageBitmap(),null,Modifier.size(if(dense || smallIcon) 36.dp else 44.dp).clip(RoundedCornerShape(if(dense) 10.dp else 12.dp)))
+            if(unlocked) BreathIcon(Mark.UNLOCKED, modifier=Modifier.align(Alignment.TopEnd).offset(x=5.dp,y=(-2).dp)
+                .size(20.dp).background(Panel,CircleShape).padding(3.dp),color=Sage)
+            if(checked==true) BreathIcon(Mark.CHECK,modifier=Modifier.align(Alignment.BottomEnd).offset(x=3.dp,y=3.dp)
+                .size(18.dp).background(Sage,CircleShape).padding(3.dp),color=Ink)
         }
-        Text(app.label,Modifier.fillMaxWidth().padding(top=if(compact) 2.dp else 4.dp),fontSize=if(dense) 11.sp else 12.sp,color=if(usage==null) Quiet else Paper,
-            lineHeight=if(dense) 13.sp else if(compact) 14.sp else androidx.compose.ui.unit.TextUnit.Unspecified,textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Spacer(Modifier.height(if(compact) 2.dp else 4.dp))
+        AppGridLabel(app.label, labels, dense, compact, if(usage==null) Quiet else Paper)
         if(usage!=null) Row(Modifier.padding(top=if(compact) 1.dp else 4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
             if(repeat) BreathIcon(Mark.REPEAT,uiText("Repeat opens", "Upprepade öppningar"),modifier=Modifier.size(12.dp),color=if(maximum) OverAllowance else Quiet)
             if(linked) BreathIcon(Mark.LINK,uiText("Linked apps", "Länkade appar"),modifier=Modifier.size(12.dp),color=Quiet)
@@ -538,9 +701,13 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
                 verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 IconAction(Mark.BACK,uiText("Back to app rule", "Tillbaka till appregeln")) {ruleHelp=false}
                 Text(if(repeat) uiText("Repeat opens", "Upprepade öppningar") else uiText("Usage limits", "Användningsgränser"),color=Sage)
+                val repeatOpens = if(repeatMax == 1) uiText("1 open", "1 öppning") else uiText("$repeatMax opens", "$repeatMax öppningar")
+                val approvals = if(allowed == 1) uiText("1 approved open", "1 godkänd öppning")
+                    else uiText("$allowed approved opens", "$allowed godkända öppningar")
+                val minutes = if(window == 1) "1 minute" else "$window minutes"
                 Text(if(repeat)
-                    (if (AppLanguage.swedish) "$repeatMax/$repeatMinutes betyder högst $repeatMax öppningar under en fast period på $repeatMinutes min. Första besöket startar perioden. Senare besök förlänger den aldrig. Nästa öppning över gränsen pausas." else "$repeatMax/$repeatMinutes means up to $repeatMax opens in a fixed $repeatMinutes-minute window. The first visit starts the window; later visits never extend it. The next open above the maximum pauses.")
-                else (if (AppLanguage.swedish) "$allowed/$window betyder $allowed godkända öppningar per dag med $window min upplåsning efter varje godkännande. Återbesök under upplåsningen ger ingen ny paus eller öppning. Ett pågående godkänt besök fortsätter när tiden går ut." else "$allowed/$window means $allowed approved opens per day, with $window minutes unlocked after each approval. Reentry during that unlock adds no pause or count. An approved continuous visit stays open after expiry."),lineHeight=24.sp)
+                    (if (AppLanguage.swedish) "$repeatMax/$repeatMinutes betyder högst $repeatOpens under en fast period på $repeatMinutes min. Första besöket startar perioden. Senare besök förlänger den aldrig. Nästa öppning över gränsen pausas." else "$repeatMax/$repeatMinutes means up to $repeatOpens in a fixed $repeatMinutes-minute window. The first visit starts the window; later visits never extend it. The next open above the maximum pauses.")
+                else (if (AppLanguage.swedish) "$allowed/$window betyder $approvals per dag med $window min upplåsning efter varje godkännande. Återbesök under upplåsningen ger ingen ny paus eller öppning. Ett pågående godkänt besök fortsätter när tiden går ut." else "$allowed/$window means $approvals per day, with $minutes unlocked after each approval. Reentry during that unlock adds no pause or count. An approved continuous visit stays open after expiry."),lineHeight=24.sp)
                 Text(if(repeat)
                     uiText("Open App, or completing Task unlock, marks the day over limit and ignores further pauses until that original window ends. Returns still count. Not now, Back and unfinished tasks grant nothing and preserve the streak.", "Öppna appen eller en slutförd upplåsningsuppgift markerar dagen som över gränsen och hoppar över pauser tills den ursprungliga perioden är slut. Återbesök räknas ändå. Inte nu, Tillbaka och avbrutna uppgifter låser inte upp och bevarar sviten.")
                 else uiText("At the daily allowance, the pause says Maximum reached. Open App remains available; approving above the allowance marks the day over limit. Not now and Back do not count. Counters reset at local midnight.", "Vid dagsgränsen visar pausen Gränsen är nådd. Du kan fortfarande välja Öppna appen. Ett godkännande över gränsen markerar dagen som över gränsen. Inte nu och Tillbaka räknas inte. Räknarna nollställs vid lokal midnatt."),color=Quiet,lineHeight=24.sp)
@@ -574,11 +741,10 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
                     Image(member.icon.asImageBitmap(),member.label,Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top=12.dp).height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Segments(Modifier.padding(top=12.dp).height(IntrinsicSize.Min),color=Well) {
                 BlockingMode.entries.forEach { choice ->
-                    FilterChip(selected=mode==choice,onClick={if(mode!=choice) {mode=choice; reset++; save()}},
-                        label={Text(if(choice==BlockingMode.USAGE_LIMITS) uiText("Usage limits", "Användningsgränser") else uiText("Repeat opens", "Upprepade öppningar"),Modifier.fillMaxWidth(),fontSize=13.sp,lineHeight=17.sp,maxLines=2,textAlign=TextAlign.Center)},
-                        modifier=Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp))
+                    Segment(if(choice==BlockingMode.USAGE_LIMITS) uiText("Usage limits", "Användningsgränser") else uiText("Repeat opens", "Upprepade öppningar"),
+                        mode==choice,Modifier.fillMaxHeight(),fontSize=14.sp) {if(mode!=choice) {mode=choice; reset++; save()}}
                 }
             }
             Text(if(repeat) (if (AppLanguage.swedish) "${initialRepeatMinutes} min: ${repeatUsage.counter}" else "${initialRepeatMinutes}min: ${repeatUsage.counter}") else (if (AppLanguage.swedish) "I dag: ${usage.counter}" else "Today: ${usage.counter}"),fontSize=14.sp,
@@ -587,26 +753,34 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(repeat) uiText("Max opens", "Max öppningar") else uiText("Opens per day", "Öppningar per dag"),fontSize=14.sp,color=Quiet,textAlign=TextAlign.Center)
                     Box(Modifier.fillMaxWidth().height(240.dp),contentAlignment=Alignment.Center) {
-                        Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=.08f)))
+                        WheelBand()
                         NumberWheel(if(repeat) repeatMax else allowed,1..MAX_DAILY_ALLOWANCE,reset,Modifier.fillMaxWidth(),
-                            if(repeat) uiText("Repeat opens wheel", "Hjul för upprepade öppningar") else uiText("Daily opens wheel", "Hjul för dagliga öppningar"),if(repeat) uiText("opens", "öppningar") else uiText("opens per day", "öppningar per dag")) {if(repeat) repeatMax=it else allowed=it; save()}
+                            if(repeat) uiText("Repeat opens wheel", "Hjul för upprepade öppningar") else uiText("Daily opens wheel", "Hjul för dagliga öppningar"),if(repeat) uiText("opens", "öppningar") else uiText("opens per day", "öppningar per dag"),
+                            singularUnit=if(repeat) uiText("open", "öppning") else uiText("open per day", "öppning per dag")) {if(repeat) repeatMax=it else allowed=it; save()}
                     }
                 }
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(repeat) uiText("Minutes", "Minuter") else uiText("Minutes unlocked", "Upplåsta minuter"),fontSize=14.sp,color=Quiet,textAlign=TextAlign.Center)
                     Box(Modifier.fillMaxWidth().height(240.dp),contentAlignment=Alignment.Center) {
-                        Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(Sage.copy(alpha=.08f)))
+                        WheelBand()
                         NumberWheel(if(repeat) repeatMinutes else window,1..180,reset,Modifier.fillMaxWidth(),
-                            if(repeat) uiText("Repeat minutes wheel", "Minuthjul för upprepningar") else uiText("Unlock minutes wheel", "Minuthjul för upplåsning"),uiText("minutes", "minuter")) {if(repeat) repeatMinutes=it else window=it; save()}
+                            if(repeat) uiText("Repeat minutes wheel", "Minuthjul för upprepningar") else uiText("Unlock minutes wheel", "Minuthjul för upplåsning"),uiText("minutes", "minuter"),
+                            singularUnit=uiText("minute", "minut")) {if(repeat) repeatMinutes=it else window=it; save()}
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Segments(Modifier.padding(vertical=12.dp),color=Well) {
                 val presets=if(repeat) listOf(2 to 10,3 to 30,4 to 60) else listOf(5 to 1,10 to 10,4 to 20)
                 presets.forEach { (opens,minutes) ->
-                    FilterChip(selected=(if(repeat) repeatMinutes else window)==minutes && (if(repeat) repeatMax else allowed)==opens,
-                        onClick={if(repeat) {repeatMinutes=minutes; repeatMax=opens} else {window=minutes; allowed=opens}; reset++; save()},label={Text("$opens/$minutes")},
-                        modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics {contentDescription=if(repeat) (if (AppLanguage.swedish) "$opens öppningar på $minutes min" else "$opens opens per $minutes minutes") else (if (AppLanguage.swedish) "$opens öppningar per dag, $minutes min" else "$opens opens per day, $minutes minutes")})
+                    Segment("$opens/$minutes",(if(repeat) repeatMinutes else window)==minutes && (if(repeat) repeatMax else allowed)==opens,
+                        Modifier.semantics {
+                            val duration = if (minutes == 1) "1 minute" else "$minutes minutes"
+                            contentDescription=if(repeat) uiText("$opens opens per $duration", "$opens öppningar på $minutes min")
+                                else uiText("$opens opens per day, $duration", "$opens öppningar per dag, $minutes min")
+                        },fontSize=14.sp) {
+                        if(repeat) {repeatMinutes=minutes; repeatMax=opens} else {window=minutes; allowed=opens}
+                        reset++; save()
+                    }
                 }
             }
             SettingsToggle(uiText("Task unlock", "Uppgift för upplåsning"),task) { task=it; save() }
@@ -616,23 +790,32 @@ private fun AppSettings(app: InstalledApp,usage: AppDailyUsage,initialUnlock: In
 }
 
 @Composable
-private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,recording: GuidedRecording?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
+private fun MeditationScreen(minutes: Int,intervalDisplay: Int,session: TimerSession,recording: GuidedRecording?,onTime: () -> Unit,onInterval: (Int) -> Unit,onChimes: () -> Unit,
     onPreset: (Int) -> Unit,onStart: () -> Unit,onPause: () -> Unit,onStop: () -> Unit,
     failure: ServiceFailure?,onFailureDetails: () -> Unit,
-    guidedPauseSeconds: Int,onGuidedPause: (Int) -> Unit) {
+    guidedPauseSeconds: Int,guidanceSections: Int,preview: GuidedPreview,onGuidedShortcut: (Int) -> Unit) {
     val activity=LocalActivity.current
-    DisposableEffect(activity, recording?.id) {
+    DisposableEffect(activity) {
         val previous=activity?.volumeControlStream
-        activity?.volumeControlStream=if(recording != null) AudioManager.STREAM_MUSIC else AudioManager.STREAM_ALARM
+        activity?.volumeControlStream=AudioManager.STREAM_MUSIC
         onDispose { if(previous!=null) activity.volumeControlStream=previous }
     }
-    val active=session.status==TimerStatus.RUNNING || session.status==TimerStatus.PAUSED
     val editable=session.configurationEditable
-    val intervalDisplay=if(active) (session.intervalMs/1000).toInt() else interval
+    var fullGuidance by remember(recording?.id) { mutableStateOf(false) }
+    LaunchedEffect(fullGuidance) {
+        if (fullGuidance) {
+            delay(3_000)
+            fullGuidance = false
+        }
+    }
     Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
             val side=minOf(maxWidth,maxHeight,360.dp)
-            TimerFace(session,recording?.let { GuidedPauses.durationMs(it.id,guidedPauseSeconds) } ?: minutes * 60_000L,intervalDisplay,onTime,onStart,onPause,onStop,Modifier.size(side),
+            val readyMs = remember(recording, minutes, guidedPauseSeconds, guidanceSections, preview) {
+                recording?.let { preview.durationMs(guidedConfiguration(it).copy(
+                    guidedPauseSeconds = guidedPauseSeconds, guidanceSections = guidanceSections)) } ?: minutes * 60_000L
+            }
+            TimerFace(session,readyMs,intervalDisplay,onTime,onStart,onPause,onStop,Modifier.size(side),
                 timeEditLabel=if(recording==null) uiText("Set meditation duration", "Ange meditationstid") else uiText("Set guided pauses", "Ange pauser i guidningen"))
         }
         if(recording != null) {
@@ -640,7 +823,16 @@ private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,re
             TextButton(onClick=onTime,enabled=editable,modifier=Modifier.heightIn(min=48.dp).semantics {
                 contentDescription=(if (AppLanguage.swedish) "$pause $guidedPauseSeconds s" else "$pause $guidedPauseSeconds seconds")
                 if(!editable) stateDescription=uiText("Pause meditation to change pauses", "Pausa meditationen för att ändra pauserna")
-            }) { Text("$pause $guidedPauseSeconds s",color=if(editable) Sage else Quiet,fontSize=16.sp) }
+            }) {
+                Text("$pause $guidedPauseSeconds s",color=if(editable) Sage else Quiet,fontSize=16.sp)
+                if (fullGuidance && guidanceSections == Guidance.full(recording.id)) {
+                    Text(" · $guidanceSections/$guidanceSections",fontSize=14.sp,color=Sky,
+                        modifier=Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            contentDescription=uiText("Full guidance, $guidanceSections sections", "Full guidning, $guidanceSections avsnitt")
+                        })
+                }
+            }
         }
         if(failure != null) {
             Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -652,44 +844,57 @@ private fun MeditationScreen(minutes: Int,interval: Int,session: TimerSession,re
             }
         }
         if(recording == null) {
-        Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            listOf(5,10,20,30).forEach { value ->
-                val on=minutes==value && editable
-                Surface(onClick={onPreset(value)},enabled=editable,shape=RoundedCornerShape(20.dp),
-                    color=if(on) Sage.copy(alpha=.12f) else Panel,modifier=Modifier.weight(1f).semantics { contentDescription=(if (AppLanguage.swedish) "$value min" else "$value minutes") }) {
-                    Text("$value",modifier=Modifier.padding(vertical=13.dp),fontSize=15.sp,textAlign=TextAlign.Center,
-                        color=if(on) Sage else Quiet)
+        // Length and rhythm belong to the same timer, so they share one surface.
+        Column(Modifier.fillMaxWidth().padding(top=8.dp).clip(RoundedCornerShape(24.dp)).background(Panel).padding(4.dp)) {
+            Segments(color=Color.Transparent) {
+                listOf(5,10,20,30).forEach { value ->
+                    Segment("$value",minutes==value,Modifier.semantics { contentDescription=(if (AppLanguage.swedish) "$value min" else "$value minutes") },
+                        enabled=editable) {onPreset(value)}
                 }
             }
+            ChimeChoice(minutes,intervalDisplay,enabled=editable,onChoose=onInterval,onChimes=onChimes)
         }
-        ChimeChoice(minutes,intervalDisplay,enabled=editable,onChoose=onInterval,onChimes=onChimes)
         }
-        if(recording != null) GuidedDurationShortcuts(recording.id,guidedPauseSeconds,editable,onChange=onGuidedPause)
+        if(recording != null) GuidedDurationShortcuts(recording.id,guidedPauseSeconds,editable,
+            preview=preview,sections=guidanceSections) {
+            fullGuidance = guidanceSections < Guidance.full(recording.id)
+            onGuidedShortcut(it)
+        }
         Spacer(Modifier.height(16.dp))
     }
 }
 
-/** Duration-aware interval slider. Only its background is shared with the quick controls. */
+/** Duration-aware interval slider: bell, stem and value sit on one line, or the value moves above on narrow screens. */
 @Composable
 private fun ChimeChoice(minutes: Int,current: Int,enabled: Boolean,onChoose: (Int) -> Unit,onChimes: () -> Unit) {
     val choices=remember(minutes) {chimeIntervals(minutes)}
     val index=choices.indexOf(snapChime(current,minutes)).coerceAtLeast(0)
-    Row(Modifier.fillMaxWidth().padding(top=10.dp).clip(RoundedCornerShape(22.dp)).background(Panel).padding(horizontal=12.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        IconAction(if(current==0) Mark.MUTE else Mark.BELL,uiText("Chimes", "Signaler"),color=if(current==0) Quiet else Sky,onClick=onChimes)
-        Column(Modifier.weight(1f).padding(start=12.dp,top=8.dp,bottom=2.dp)) {
-            Text(chimeLabel(current),fontSize=14.sp,color=if(current==0) Quiet else Sky)
-            Slider(value=index.toFloat(),onValueChange={onChoose(choices[it.roundToInt()])},enabled=enabled,
-                valueRange=0f..choices.lastIndex.toFloat(),steps=choices.size-2,
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).clearAndSetSemantics {
-                    contentDescription=uiText("Interval chime", "Intervallsignal")
-                    stateDescription=if(current==0) uiText("Off", "Av") else (if (AppLanguage.swedish) "Intervall: ${chimeLabel(current)}" else "Every ${chimeLabel(current)}")
-                    progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..choices.lastIndex.toFloat(),choices.size-2)
-                    if(!enabled) disabled()
-                    setProgress { value ->
-                        if(!enabled) false else {onChoose(choices[value.roundToInt().coerceIn(0,choices.lastIndex)]); true}
-                    }
-                },colors=SliderDefaults.colors(thumbColor=Sky,activeTrackColor=Sky,inactiveTrackColor=Line))
+    val tint=if(current==0) Quiet else Sky
+    val density=LocalDensity.current
+    val narrow=with(density) {
+        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() < 370.dp || fontScale > 1.15f
+    }
+    val slider: @Composable (Modifier) -> Unit = { modifier ->
+        SeedSlider(index,choices.lastIndex,enabled,tint,modifier.heightIn(min=48.dp).clearAndSetSemantics {
+            contentDescription=uiText("Interval chime", "Intervallsignal")
+            stateDescription=if(current==0) uiText("Off", "Av") else (if (AppLanguage.swedish) "Intervall: ${chimeLabel(current)}" else "Every ${chimeLabel(current)}")
+            progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..choices.lastIndex.toFloat(),choices.size-2)
+            if(!enabled) disabled()
+            setProgress { value ->
+                if(!enabled) false else {onChoose(choices[value.roundToInt().coerceIn(0,choices.lastIndex)]); true}
+            }
+        }) {onChoose(choices[it])}
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(start=4.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        IconAction(if(current==0) Mark.MUTE else Mark.BELL,uiText("Chimes", "Signaler"),color=tint,onClick=onChimes)
+        if(narrow) Column(Modifier.weight(1f).padding(start=4.dp,top=6.dp)) {
+            Text(chimeLabel(current),fontSize=14.sp,color=tint,modifier=Modifier.padding(start=8.dp))
+            slider(Modifier.fillMaxWidth())
+        } else {
+            slider(Modifier.weight(1f).padding(start=4.dp))
+            // Reserve the widest interval so the stem never shifts under the finger.
+            Text(chimeLabel(current),fontSize=14.sp,color=tint,maxLines=1,textAlign=TextAlign.End,
+                modifier=Modifier.padding(start=4.dp).widthIn(min=with(density) {14.sp.toDp()*4}))
         }
     }
 }

@@ -15,8 +15,6 @@ class MeditationTypeTest {
             assertEquals(MeditationType.BODY_SCAN, MeditationType.of(edited.current))
             assertEquals(GuidedVoice.GLEN, GuidedVoice.selected(edited.current))
             assertEquals(timer, edited.configuration)
-            assertEquals(original, edited.reset())
-            assertEquals(edited.current, edited.saved().configuration)
         }
     }
     @Test fun guidedTypeChangesKeepNearestDurationAndSupportedVoice() {

@@ -3,11 +3,12 @@ package dev.kalle.onebreath
 /** Type belongs to a configuration, never to a preset ID or name. Existing JSON already encodes it. */
 enum class MeditationType(private val labelEn: String, val defaultRecording: GuidedRecording? = null) {
     CHIMES("Chimes"),
-    BREATH("Guided Breath", GuidedMeditations.defaultBreath),
-    BODY_SCAN("Guided Body Scan", GuidedMeditations.defaultBodyScan),
-    VISION("Guided Vision", GuidedMeditations.vision),
-    SOUND("Guided Sound", GuidedMeditations.sound),
-    TOGETHER("Guided Together", GuidedMeditations.together);
+    BREATH("Breath", GuidedMeditations.defaultBreath),
+    BODY_SCAN("Body Scan", GuidedMeditations.defaultBodyScan),
+    VISION("Vision", GuidedMeditations.vision),
+    SOUND("Sound", GuidedMeditations.sound),
+    TOGETHER("Split attention", GuidedMeditations.together),
+    ONE_AT_A_TIME("One at a Time", GuidedMeditations.oneAtATime);
 
     companion object {
         fun of(value: MeditationConfiguration): MeditationType {

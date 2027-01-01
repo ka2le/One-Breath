@@ -6,10 +6,10 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -43,17 +44,17 @@ import java.util.UUID
 @Composable
 fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val store = context.breathStore
+    val deletion by store.reminderDeletion.collectAsStateWithLifecycle()
+    var reveal by rememberSaveable { mutableStateOf<String?>(null) }
+    var untouched by rememberSaveable { mutableStateOf<String?>(null) }
     val reminders by store.reminders.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var info by rememberSaveable { mutableStateOf(false) }
     var permissionSetup by rememberSaveable { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(ReminderNotifications.allowed(context)) }
     val owner = LocalLifecycleOwner.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        allowed = ReminderNotifications.allowed(context)
-        ReminderNotifications.reconcile(context)
-    }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) allowed = ReminderNotifications.allowed(context)
@@ -61,12 +62,31 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    fun notificationSettings(channel: String = ReminderNotifications.CHANNEL) {
+    fun notificationSettings(channel: String? = ReminderNotifications.CHANNEL.takeIf { ReminderNotifications.appAllowed(context) }) {
+        if (channel == null) {
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            return
+        }
         if (channel == "meditation") context.createServiceChannel(channel, uiText("Meditation timer", "Meditationstimer"))
         if (channel == "app_pauses") context.createServiceChannel(channel, uiText("App pauses", "App-pauser"))
         context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, channel))
+    }
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    fun showRationale() = Build.VERSION.SDK_INT >= 33 &&
+        activity?.shouldShowRequestPermissionRationale(permission) == true
+    var firstRequest by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        // An empty result means dismissal. Keep the system prompt available in that case.
+        if (permission in result) {
+            store.preferences.edit { putBoolean("notification_requested", true) }
+            // An existing installation can have a fixed denial before it has our request marker.
+            if (firstRequest && result[permission] == false && !showRationale()) notificationSettings(null)
+        }
+        allowed = ReminderNotifications.allowed(context)
+        ReminderNotifications.reconcile(context)
     }
     val formatter = DateTimeFormatter.ofPattern("HH:mm", AppLanguage.locale)
     val listState = rememberLazyListState()
@@ -88,12 +108,16 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
                     info || permissionSetup || editing != null -> uiText("Back to reminders", "Tillbaka till påminnelser")
                     else -> uiText("Back to settings", "Tillbaka till inställningar")
                 }
-                IconAction(Mark.BACK, destination, onClick = goBack)
+                IconAction(Mark.BACK, destination, Modifier.offset(x = 4.dp - settingsInset()), onClick = goBack)
                 Spacer(Modifier.weight(1f))
                 if (!info && !permissionSetup) {
-                    IconAction(Mark.INFO, uiText("About reminders", "Om påminnelser")) { info = true }
+                    IconAction(Mark.INFO, uiText("About reminders", "Om påminnelser"), Modifier.offset(x = 12.dp)) { info = true }
                     editing?.let { id ->
-                        TextButton(onClick = { store.removeReminder(id); editing = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        TextButton(onClick = {
+                            store.removeReminder(id)
+                            if (untouched == id) untouched = null
+                            reveal = null
+                            editing = null }, modifier = Modifier.offset(x = 12.dp).heightIn(min = 48.dp)) {
                             Text(uiText("Remove", "Ta bort"), color = OverAllowance)
                         }
                     }
@@ -117,10 +141,21 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
                     Text(uiText("Android may deliver reminders later than the selected time. Notification sound and Do Not Disturb follow your system settings.", "Android kan skicka påminnelser senare än den valda tiden. Ljud och Stör ej följer systeminställningarna."), color = Quiet, lineHeight = 24.sp)
                     if (!allowed) Button(onClick = {
                         ReminderNotifications.createChannel(context)
-                        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            // A previous permanent denial requires the Android settings shortcut below.
-                            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else notificationSettings()
+                        val route = reminderNotificationRoute(
+                            canRequest = Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED,
+                            appAllowed = ReminderNotifications.appAllowed(context),
+                            previouslyAsked = store.preferences.getBoolean("notification_requested", false),
+                            showRationale = showRationale()
+                        )
+                        when (route) {
+                            NotificationRoute.REQUEST -> {
+                                firstRequest = !showRationale()
+                                launcher.launch(arrayOf(permission))
+                            }
+                            NotificationRoute.APP -> notificationSettings(null)
+                            NotificationRoute.CHANNEL -> notificationSettings(ReminderNotifications.CHANNEL)
+                        }
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(uiText("Allow notifications", "Tillåt aviseringar")) }
                     TextButton(onClick = { ReminderNotifications.createChannel(context); notificationSettings() },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(uiText("Notification settings", "Aviseringsinställningar")) }
@@ -130,10 +165,19 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
                 }
                 editing != null -> key(editing) {
                     reminders.firstOrNull { it.id == editing }?.let { rule ->
-                        ReminderEditor(rule, editorScroll, onChange = store::saveReminder)
+                        ReminderEditor(rule, editorScroll) { next ->
+                            if (untouched == rule.id && next != rule) untouched = null
+                            store.saveReminder(next)
+                        }
                     }
                 }
                 else -> {
+                    LaunchedEffect(reveal, reminders) {
+                        val id = reveal ?: return@LaunchedEffect
+                        val index = reminders.indexOfFirst { it.id == id }
+                        if (index >= 0) listState.scrollToItem(index)
+                        reveal = null
+                    }
                     LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = listState,
                         contentPadding = PaddingValues(vertical = 8.dp)) {
                         items(reminders, key = { it.id }) { rule ->
@@ -152,9 +196,31 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
                                 }
                                 SettingsSwitch(rule.enabled, Modifier.heightIn(min = 48.dp)
                                     .semantics { contentDescription = (if (AppLanguage.swedish) "Påminnelse, $description" else "Reminder, $description") }) { enabled ->
+                                    if (untouched == rule.id) untouched = null
                                     store.saveReminder(rule.copy(enabled = enabled))
                                     if (enabled && !allowed) permissionSetup = true
                                 }
+                            }
+                            if (untouched == rule.id) TextButton(
+                                onClick = {
+                                    if (store.reminders.value.any { it == MeditationReminder(rule.id) })
+                                        store.removeReminder(rule.id, offerUndo = false)
+                                    untouched = null
+                                }, modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(uiText("Undo addition", "Ångra tillägg")) }
+                        }
+                    }
+                    deletion?.let { removed ->
+                        val time = LocalTime.of(removed.rule.hour, removed.rule.minute).format(formatter)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(uiText("Removed $time", "Tog bort $time"), Modifier.weight(1f), color = Quiet,
+                                fontSize = 13.sp, lineHeight = 17.sp)
+                            TextButton(onClick = {
+                                reveal = removed.rule.id
+                                store.undoReminderDeletion()
+                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(uiText("Undo", "Ångra")) }
+                            IconAction(Mark.CLOSE, uiText("Dismiss reminder undo", "Stäng alternativet att ångra")) {
+                                store.dismissReminderUndo()
                             }
                         }
                     }
@@ -163,6 +229,8 @@ fun ReminderPicker(onBack: () -> Unit, onDismiss: () -> Unit) {
                     FilledIconButton(onClick = {
                         val rule = MeditationReminder(UUID.randomUUID().toString(), 0, 20, 0)
                         store.saveReminder(rule)
+                        reveal = rule.id
+                        untouched = rule.id
                         editing = rule.id
                     }, modifier = Modifier.fillMaxWidth().height(60.dp),
                         shape = RoundedCornerShape(22.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Sage, contentColor = Ink)) {
@@ -185,7 +253,7 @@ private fun ReminderEditor(rule: MeditationReminder, scroll: ScrollState, onChan
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, color = Quiet, fontSize = 14.sp)
                         Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.fillMaxWidth().height(48.dp).background(Sage.copy(alpha = .08f), RoundedCornerShape(14.dp)))
+                            WheelBand()
                             NumberWheel(when (index) { 0 -> rule.days; 1 -> rule.hour; else -> rule.minute }, range, 0, Modifier.fillMaxWidth(),
                                 description, label.lowercase(), height = wheelHeight) {
                                 onChange(when (index) { 0 -> rule.copy(days = it); 1 -> rule.copy(hour = it); else -> rule.copy(minute = it) })
@@ -206,8 +274,8 @@ private fun ReminderEditor(rule: MeditationReminder, scroll: ScrollState, onChan
                                         val next = if (selected) rule.weekdays - day.value else rule.weekdays + day.value
                                         if (next.isNotEmpty()) onChange(rule.copy(weekdays = next))
                                     }.semantics { contentDescription = (if (AppLanguage.swedish) "${reminderWeekdayLabel(day)}, ${if (selected) "vald" else "inte vald"}" else "${reminderWeekdayLabel(day)}, ${if (selected) "selected" else "not selected"}") },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) Sage else Ink.copy(alpha = .5f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (selected) Sage else Well,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Sage else Quiet.copy(alpha = .35f))) {
                                     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                                         Text(reminderWeekdayLabel(day).take(2), color = if (selected) Ink else Quiet, fontSize = 13.sp)

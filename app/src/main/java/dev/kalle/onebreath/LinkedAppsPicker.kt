@@ -49,6 +49,7 @@ internal fun LinkedAppsPicker(source: InstalledApp, apps: List<InstalledApp>, se
                     unfocusedContainerColor=Panel,focusedContainerColor=Panel))
             val candidates=apps.filter {it.packageName!=source.packageName &&
                 (it.label.contains(search,true) || it.packageName.contains(search,true))}
+            val labels = remember(candidates) { candidates.map { it.label } }
             val sections=listOf(uiText("Linked apps", "Länkade appar") to candidates.filter {it.packageName in linked},
                 uiText("Blocked apps", "Blockerade appar") to candidates.filter {it.packageName in selected && it.packageName !in linked},
                 uiText("Other apps", "Övriga appar") to candidates.filter {it.packageName !in selected})
@@ -65,7 +66,7 @@ internal fun LinkedAppsPicker(source: InstalledApp, apps: List<InstalledApp>, se
                             val joining=groups.members(app.packageName)-linked
                             val outcome=if(checked) null else linkOutcome(app.packageName)
                             Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                            AppTile(app,null,Modifier.fillMaxWidth().semantics {
+                            AppTile(app,labels,null,Modifier.fillMaxWidth().semantics {
                                 stateDescription=if(checked) uiText("Unlink; keeps adopted settings", "Ta bort länk och behåll de nya inställningarna") else "${joining.size} ${if(joining.size==1) uiText("app adopts", "app får") else uiText("apps adopt", "appar får")} $ruleSummary" +
                                     (outcome?.let { (if (AppLanguage.swedish) ", gemensamt ${it.counter}${if(it.exceeded) ", markerar dagen som över gränsen" else ""}" else ", shared ${it.counter}${if(it.exceeded) ", marks today over limit" else ""}") } ?: "")
                             },compact=true,
