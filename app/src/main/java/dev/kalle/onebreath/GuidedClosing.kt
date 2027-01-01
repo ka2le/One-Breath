@@ -13,7 +13,9 @@ internal object GuidedClosing {
             else -> null
         }
         var start = 0L
-        return listOfNotNull(eyes, breath.first(), breath.last()).map { phrase ->
+        val phrases = if (id == GuidedMeditations.deepBreath.id) DeepBreathCatalog.a.last().parts
+            else listOfNotNull(eyes, breath.first(), breath.last())
+        return phrases.map { phrase ->
             phrase.copy(start = start).also { start += phrase.frames + JOIN }
         }
     }

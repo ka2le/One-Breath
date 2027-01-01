@@ -53,13 +53,13 @@ class OneAtATimeTest {
         val split = MeditationPreset("together", "My split practice", guidedConfiguration(GuidedMeditations.together).normalized())
         val custom = MeditationPreset("custom", "My timer", initialTimerConfiguration().copy(minutes=17).normalized())
         val prior = listOf(split,custom)
-        val upgraded = prior.withOneAtATimePreset()
+        val upgraded = prior.withStudioPresets(listOf(recording))
         assertEquals(prior, upgraded.take(2))
         assertEquals(listOf("together","custom","one-at-a-time"), upgraded.map { it.id })
-        assertEquals(upgraded, upgraded.withOneAtATimePreset())
+        assertEquals(upgraded, upgraded.withStudioPresets(listOf(recording)))
         assertEquals(configuration, upgraded.last().configuration)
         // A renamed/configured new starter is never replaced by the one-time helper.
         val renamed = upgraded.renamePreset(recording.id, "Mine")
-        assertEquals(renamed, renamed.withOneAtATimePreset())
+        assertEquals(renamed, renamed.withStudioPresets(listOf(recording)))
     }
 }

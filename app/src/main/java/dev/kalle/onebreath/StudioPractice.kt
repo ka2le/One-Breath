@@ -97,7 +97,9 @@ internal object Studio {
             // Hands vs room, gaze, bowl vs gong and the return to closed eyes form one sequence.
             StudioPractice(GuidedMeditations.together, together_a, together_b, 3..8),
             // A's gap/outline and B's line must keep their matching visual follow-up.
-            StudioPractice(GuidedMeditations.oneAtATime, OneAtATimeCatalog.a, OneAtATimeCatalog.b, 5..7)
+            StudioPractice(GuidedMeditations.oneAtATime, OneAtATimeCatalog.a, OneAtATimeCatalog.b, 5..7),
+            // Keep the deliberately directed breath paired with its natural comparison.
+            StudioPractice(GuidedMeditations.deepBreath, DeepBreathCatalog.a, DeepBreathCatalog.b, 5..6)
         ).associateBy { it.recording.id }
     }
     operator fun get(id: String?) = practices[id]

@@ -118,6 +118,7 @@ internal fun enumText(english: String): String = if (!AppLanguage.swedish) engli
     "Sound" -> "Ljud"
     "Split attention" -> "Delad uppmärksamhet"
     "One at a Time" -> "En sak i taget"
+    "Deep Breath" -> "Djupandning"
     else -> english
 }
 

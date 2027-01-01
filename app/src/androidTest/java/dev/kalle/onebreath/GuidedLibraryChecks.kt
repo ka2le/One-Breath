@@ -81,7 +81,7 @@ class GuidedLibraryChecks(private val runner: Instrumentation) {
         check("old interrupted recording recovers paused at replacement beginning") {
             migrated.timer.value.let { it.status==TimerStatus.PAUSED && it.durationMs==600_000L && it.remainingMs==600_000L }
         }
-        check("fresh library has all guided starters") { store.presets.value.map { it.name } == listOf("Default","Breath","Body Scan","Vision","Sound","Split attention","One at a Time") }
+        check("fresh library has all guided starters") { store.presets.value.map { it.name } == listOf("Default","Breath","Body Scan","Vision","Sound","Split attention","One at a Time","Deep Breath") }
         launch(); tap("Meditation presets"); screenshot("guided-v3-presets")
         tap("Load preset Breath")
         check("loading Breath stays ready") { store.timer.value.status == TimerStatus.IDLE }

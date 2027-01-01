@@ -62,14 +62,9 @@ fun List<MeditationPreset>.withBasePresets(): List<MeditationPreset> {
 }
 
 /** One-time expansion also applies to existing libraries with deleted or renamed starters. */
-fun List<MeditationPreset>.withStudioPresets(): List<MeditationPreset> =
-    this + GuidedMeditations.additions.filter { recording -> none { it.id == recording.id } }
+fun List<MeditationPreset>.withStudioPresets(recordings: List<GuidedRecording> = GuidedMeditations.additions): List<MeditationPreset> =
+    this + recordings.filter { recording -> none { it.id == recording.id } }
         .map { MeditationPreset(it.id, it.title, guidedConfiguration(it).normalized()) }
-
-/** Add this new practice once without restoring any previously deleted studio starters. */
-internal fun List<MeditationPreset>.withOneAtATimePreset(): List<MeditationPreset> =
-    if(any { it.id == GuidedMeditations.oneAtATime.id }) this
-    else this + GuidedMeditations.oneAtATime.let { MeditationPreset(it.id, it.title, guidedConfiguration(it).normalized()) }
 
 /** Only the latest deletion is recoverable; it contains no live editor/session state. */
 data class PresetDeletion(val preset: MeditationPreset, val index: Int, val durationMs: Long = preset.configuration.durationMs) {

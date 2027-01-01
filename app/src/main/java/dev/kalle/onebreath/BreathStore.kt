@@ -195,8 +195,12 @@ class BreathStore(private val context: Context) {
             putInt("guided_pause_seconds",_guidedPauseSeconds.value); putBoolean("body_scan_pacing_v2",true)
         }
         val existing = if(preferences.getBoolean("preset_working_v7", false)) upgraded else upgraded.withBasePresets()
-        val studioBases = if(preferences.getBoolean("studio_presets_v1", false)) existing else existing.withStudioPresets()
-        val bases = if(preferences.getBoolean("one_at_a_time_preset_v1", false)) studioBases else studioBases.withOneAtATimePreset()
+        val additions = if (!preferences.getBoolean("studio_presets_v1", false)) GuidedMeditations.additions
+            else buildList {
+                if (!preferences.getBoolean("one_at_a_time_preset_v1", false)) add(GuidedMeditations.oneAtATime)
+                if (!preferences.getBoolean("deep_breath_preset_v1", false)) add(GuidedMeditations.deepBreath)
+            }
+        val bases = existing.withStudioPresets(additions)
         val selected = preferences.getString("editing_preset", null)?.takeIf { id -> bases.any { it.id == id } }
             ?: if(!preferences.getBoolean("preset_working_v7", false)) GuidedMeditations.basePresetId(_guidedAudioId.value) else null
         val working = if(preferences.getBoolean("preset_working_v7", false)) bases else
@@ -240,6 +244,7 @@ class BreathStore(private val context: Context) {
             remove("guided_mix")
             putBoolean("studio_presets_v1", true)
             putBoolean("one_at_a_time_preset_v1", true)
+            putBoolean("deep_breath_preset_v1", true)
             putBoolean("preset_working_v7", true)
         }
         snapshots

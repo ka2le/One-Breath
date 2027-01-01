@@ -8,7 +8,8 @@ enum class MeditationType(private val labelEn: String, val defaultRecording: Gui
     VISION("Vision", GuidedMeditations.vision),
     SOUND("Sound", GuidedMeditations.sound),
     TOGETHER("Split attention", GuidedMeditations.together),
-    ONE_AT_A_TIME("One at a Time", GuidedMeditations.oneAtATime);
+    ONE_AT_A_TIME("One at a Time", GuidedMeditations.oneAtATime),
+    DEEP_BREATH("Deep Breath", GuidedMeditations.deepBreath);
 
     companion object {
         fun of(value: MeditationConfiguration): MeditationType {

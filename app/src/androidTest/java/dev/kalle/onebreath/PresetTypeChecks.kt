@@ -184,8 +184,8 @@ class PresetTypeChecks(private val runner: Instrumentation) {
         }
         runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         tap("Meditate")
-        check("six starter presets") { store.presets.value.map { it.name } ==
-            listOf("Default", "Breath", "Body Scan", "Vision", "Sound", "Split attention", "One at a Time") }
+        check("eight starter presets") { store.presets.value.map { it.name } ==
+            listOf("Default", "Breath", "Body Scan", "Vision", "Sound", "Split attention", "One at a Time", "Deep Breath") }
         menu()
         screenshot("studio-presets")
         tap("Load preset Breath")

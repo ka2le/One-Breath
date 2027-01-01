@@ -15,7 +15,8 @@ object GuidedMeditations {
     val sound = GuidedRecording("sound", "Sound", 600_000L)
     val together = GuidedRecording("together", "Split attention", 600_000L)
     val oneAtATime = GuidedRecording("one-at-a-time", "One at a Time", 600_000L)
-    val additions = listOf(vision, sound, together, oneAtATime)
+    val deepBreath = GuidedRecording("deep-breath", "Deep Breath", 600_000L)
+    val additions = listOf(vision, sound, together, oneAtATime, deepBreath)
     private val recordings = listOf(first, bodyScan, glenBreath, glenBodyScan) + additions
     fun find(id: String?) = recordings.firstOrNull { it.id == id }
     fun isBreath(id: String?) = id == first.id || id == glenBreath.id

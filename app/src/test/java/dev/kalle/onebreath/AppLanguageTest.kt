@@ -21,6 +21,7 @@ class AppLanguageTest {
             assertEquals("Default", named.displayName)
             assertEquals("Default", starter.name)
             assertEquals("Andning", MeditationType.BREATH.label)
+            assertEquals("Djupandning", MeditationType.DEEP_BREATH.label)
             assertEquals("Delad uppmärksamhet", MeditationType.TOGETHER.label)
             assertEquals("Intervall", ChimeEvent.INTERVAL.label)
             assertEquals("Intervall · Av", ChimeEvent.INTERVAL.queueHeading(false))
