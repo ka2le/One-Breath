@@ -23,7 +23,7 @@ export function prepareJournal(s) {
   s.reminders ??= [];
   if (!validDate(s.historySince) || !validNumber(s.gap,30) || !s.gap
       || !["sv","en"].includes(s.language)
-      || (s.undoDay && (!validDate(s.undoDay) || !s.days[s.undoDay]?.registered))
+      || (s.undoDay && (!validDate(s.undoDay) || (!s.undoRemoved && !s.days[s.undoDay]?.registered)))
       || (s.trackingSince && !validDate(s.trackingSince))
       || !Array.isArray(s.reminders)
       || new Set(s.reminders.map(r=>r.id)).size !== s.reminders.length
@@ -39,14 +39,23 @@ export function register(s, date, now = today()) {
   if (!validDate(date) || date > now) throw Error("Invalid date.");
   const day = s.days[date] ??= {seconds: 0, completed: 0};
   day.registered = (day.registered || 0) + 1;
+  delete s.undoRemoved;
   s.undoDay = date;
 }
-export function undo(s) {
-  const day = s.days[s.undoDay];
+export function removeRegistration(s, date) {
+  const day = s.days[date];
   if (!day?.registered) return;
   day.registered--;
-  if (!sessions(day) && !day.seconds) delete s.days[s.undoDay];
+  if (!sessions(day) && !day.seconds) delete s.days[date];
+  s.undoDay = date;
+  s.undoRemoved = true;
+}
+export function undo(s) {
+  if (!s.undoDay) return;
+  if (s.undoRemoved) register(s,s.undoDay,s.undoDay);
+  else removeRegistration(s,s.undoDay);
   delete s.undoDay;
+  delete s.undoRemoved;
 }
 export function stats(s, now = today()) {
   let prev, current = 0, longest = 0, total = 0, seconds = 0;

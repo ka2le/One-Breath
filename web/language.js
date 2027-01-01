@@ -5,10 +5,22 @@ export function t(english, swedish) {
 }
 export function displayName(p) {
   if (!p) return t("NEW MEDITATION");
-  const starters = {default:"Default", breath:"Breath", body:"Body Scan", vision:"Vision", sound:"Sound", together:"Together"};
+  const starters = {default:"Default", breath:"Breath", body:"Body Scan", vision:"Vision", sound:"Sound", together:"Split attention", "one-at-a-time":"One at a Time"};
   return starters[p.id] === p.name || p.name === "NEW MEDITATION" ? t(p.name) : p.name;
 }
 const translations = {
+  "Split attention": "Delad uppmärksamhet",
+  "One at a Time": "En sak i taget",
+  "Average pause": "Snittpaus",
+  "Amount of guidance": "Mängd guidning",
+  "Restore timing": "Återställ tider",
+  "Download meditation audio": "Ladda ned meditationen som ljud",
+  "Save as new preset": "Spara som nytt förval",
+  "Custom": "Anpassad",
+  "Add another": "Lägg till ett till",
+  "Remove 1": "Ta bort 1",
+  "Undo addition": "Ångra tillägg",
+  "Undo removal": "Ångra borttagning",
   "Vibration is unavailable in this browser.": "Vibration är inte tillgänglig i den här webbläsaren.",
   "Off": "Av",
   "Start": "Start",

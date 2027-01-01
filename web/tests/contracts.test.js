@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
-  plan, legacyPlan,
+  plan, legacyPlan, guidance, makePreview,
   guidedDefault,
   pauseForMinutes,
   duration,
@@ -18,7 +18,7 @@ import {
   meditationType, voice, withType, withVoice, migratePresets,
 } from "../model.js";
 import { pcm, wavHeader, silence } from "../audio.js";
-test("current all-A whole-second plans and protected closing", () => {
+test("legacy all-A whole-second plans and protected closing", () => {
   for (const [id, min, gaps] of [
     ["guided-meditation", 178.804, 8],
     ["body-scan", 309.58, 11],
@@ -26,10 +26,10 @@ test("current all-A whole-second plans and protected closing", () => {
     const c = guidedDefault(id);
     assert.equal(c.pause, id === "body-scan" ? 26 : 53);
     c.pause = 0;
-    const p = plan(c, () => 0);
+    const p = legacyPlan(c, () => 0);
     assert.ok(Math.abs(p.frames / RATE - min) < 0.001);
     c.pause = 300;
-    assert.equal(plan(c, () => 0).frames - p.frames, 300 * gaps * RATE);
+    assert.equal(legacyPlan(c, () => 0).frames - p.frames, 300 * gaps * RATE);
     const ending = p.spans.slice(-5);
     for (let i = 0; i < 4; i++)
       assert.equal(
@@ -47,10 +47,10 @@ test("mix preserves complete catalogue, boundaries and immutable choices", () =>
       { ...guidedDefault("guided-meditation"), mix: true },
       random,
     );
-    assert.equal(new Set(p.choices.map((x) => x.id)).size, 9);
-    assert.equal(p.choices[0].id, "arrive-choose");
-    assert.equal(p.choices[7].id, "fresh-sensation");
-    assert.equal(p.choices[8].id, "finish-expanded");
+    assert.equal(new Set(p.choices.route.map((x) => x.id)).size, 9);
+    assert.equal(p.choices.route[0].id, "arrive-choose");
+    assert.equal(p.choices.route[7].id, "fresh-sensation");
+    assert.equal(p.choices.route[8].id, "finish-expanded");
     assert.equal(JSON.stringify(p), JSON.stringify(clone(p)));
     for (let i = 1; i < p.spans.length; i++)
       assert.ok(
@@ -61,7 +61,7 @@ test("mix preserves complete catalogue, boundaries and immutable choices", () =>
 test("shortcuts, interval bounds and duration resize retain Off/custom", () => {
   assert.equal(pauseForMinutes("guided-meditation", 10), 53);
   assert.equal(pauseForMinutes("body-scan", 10), 26);
-  assert.ok(duration(guidedDefault("guided-meditation")) > 600);
+  assert.ok(Math.abs(duration(guidedDefault("guided-meditation"))-600)<4);
   assert.equal(resizeInterval(0, 10, 5), 0);
   assert.equal(resizeInterval(120, 10, 5), 60);
   for (let m = 1; m <= 180; m++)
@@ -90,7 +90,7 @@ test("all distributable audio hashes match Android runtime bytes", () => {
   const provenance = JSON.parse(
     readFileSync(new URL("../audio/provenance.json", import.meta.url)),
   );
-  assert.equal(provenance.files.length, 444);
+  assert.equal(provenance.files.length, 484);
   for (const file of provenance.files) {
     const bytes = readFileSync(new URL("../" + file.path, import.meta.url));
     assert.equal(
@@ -156,7 +156,9 @@ test("type/voice replacements preserve total, same-choice identity, legacy sessi
   state.config.minutes=22; state.session={status:"paused",plan:{recording:"guided-meditation"}};
   migratePresets(state);
   assert.deepEqual(state.presets[0].config,original);
-  assert.equal(state.presets[0].current.minutes,22);
+  assert.equal(state.presets.at(-1).config.minutes,22);
+  assert.equal(state.presets.at(-1).id,state.editing);
+  assert.equal(state.presets.at(-1).name,"Default (edited)");
   assert.equal(state.session.plan.recording,"guided-meditation");
   state.presets=[]; migratePresets(state); assert.deepEqual(state.presets,[]);
 });
@@ -169,13 +171,13 @@ test("studio routes preserve every authored span and linked choice, including mi
   for (const [id,key,nominal,links] of [
     ["breath-glen-a","breath",52,[]], ["body-scan-glen-a","body_scan",18,[]],
     ["vision","vision",47,[[1,2],[7,8]]], ["sound","sound",39,[[2,3],[4,6],[7,9]]],
-    ["together","together",43,[[3,8]]],
+    ["together","together",43,[[3,8]]], ["one-at-a-time","one_at_a_time",46,[[5,7]]],
   ]) {
     const config = guidedDefault(id);
     assert.equal(config.pause,nominal);
     assert.equal(duration(config),id==="body-scan-glen-a"?840:600);
     for (const variant of ["a","b"]) {
-      const session = plan(config, ()=>variant==="a"?0:.9);
+      const session = plan(config, Math.random, variant.repeat(guidance(config).full));
       let cursor = 0;
       const spans = [];
       for (const s of routes[key+"_"+variant]) {
@@ -194,8 +196,8 @@ test("studio routes preserve every authored span and linked choice, including mi
       assert.equal(session.frames,duration(config)*RATE);
       assert.deepEqual(plan(config,()=>assert.fail(),session.choices),session);
       for(const [a,b] of links) {
-        assert.equal(new Set(session.choices.slice(a-1,b)).size,1);
-        const invalid = [...session.choices];
+        assert.equal(new Set(session.choices.route.slice(a-1,b)).size,1);
+        const invalid = [...session.choices.route];
         invalid[b-1] = invalid[a-1]==="a"?"b":"a";
         assert.throws(()=>plan(config,Math.random,invalid.join("")));
       }
@@ -211,11 +213,12 @@ test("studio routes preserve every authored span and linked choice, including mi
       }
     }
   }
-  assert.equal(files.size,247);
+  assert.equal(files.size,287);
 });
 test("migration adds only new starters once, keeps edited names, deleted starters and old plans",()=>{
   const s=initial();
   delete s.studioPresets;
+  delete s.oneAtATime;
   s.presets=s.presets.slice(1,3);
   s.presets[0].name="Custom";
   s.editing="breath";
@@ -223,13 +226,13 @@ test("migration adds only new starters once, keeps edited names, deleted starter
   s.session={plan:legacyPlan(s.config),status:"paused"};
   const old=clone(s.session);
   migratePresets(s);
-  assert.deepEqual(s.presets.map(p=>p.name),["Custom","Body Scan","Vision","Sound","Together"]);
+  assert.deepEqual(s.presets.map(p=>p.name),["Custom","Body Scan","Vision","Sound","Split attention","One at a Time"]);
   setLanguage("sv");
-  assert.deepEqual(s.presets.map(displayName),["Custom","Kroppsskanning","Syn","Ljud","Helhet"]);
+  assert.deepEqual(s.presets.map(displayName),["Custom","Kroppsskanning","Syn","Ljud","Delad uppmärksamhet","En sak i taget"]);
   setLanguage("en");
   s.presets.pop();
   migratePresets(s);
-  assert.equal(s.presets.length,4);
+  assert.equal(s.presets.length,5);
   assert.deepEqual(s.session,old);
   assert.equal(withType(guidedDefault("guided-meditation"),"vision").guided,"vision");
   assert.equal(voice(withType(initial().config,"body")),"glen");
@@ -268,4 +271,59 @@ test("independent local reminder eligibility across DST, selected weekdays, regi
   assert.equal(due(s,mon).length,1);
   s.reminders[1].considered="2026-03-30";
   assert.equal(due(s,mon).length,0);
+});
+
+import {removeRegistration} from "../journal.js";
+test("Remove 1 and Undo leave in-app minutes and completions in place",()=>{
+  const s=initial(),date="2026-12-19";
+  s.days[date]={seconds:120,completed:1};
+  register(s,date,date);
+  removeRegistration(s,date);
+  assert.equal(s.days[date].registered,0);
+  prepareJournal(s);
+  undo(s);
+  assert.deepEqual(s.days[date],{seconds:120,completed:1,registered:1});
+  removeRegistration(s,date);removeRegistration(s,date);
+  assert.equal(s.days[date].completed,1);
+});
+test("all section counts preserve mandatory positions, compatible choices and precise closing",()=>{
+  const preview=makePreview(871763);
+  for (const id of ["breath-glen-a","body-scan-glen-a","guided-meditation","body-scan-current",
+      "vision","sound","together","one-at-a-time"]) {
+    const c=guidedDefault(id), {min,full,positions}=guidance(c);
+    const original=preview(c);
+    for(let n=min;n<=full;n++) {
+      const config={...c,sections:n};
+      const current=preview(config), zero=preview({...config,pause:0});
+      assert.equal(current.choices.omitted.length,full-n);
+      assert.ok(current.choices.omitted.every(i=>positions.includes(i)));
+      assert.deepEqual(current.choices.route,original.choices.route);
+      assert.deepEqual(current.choices,zero.choices);
+      assert.deepEqual(plan(config,()=>assert.fail(),current.choices),current);
+      for(const draw of [current,zero]) {
+        assert.equal(draw.frames,draw.spans.at(-1).start+draw.spans.at(-1).frames);
+        for (let i=1;i<draw.spans.length;i++)
+          assert.ok(draw.spans[i].start>=draw.spans[i-1].start+draw.spans[i-1].frames);
+        if(n<full) assert.equal(draw.spans.at(-1).start-draw.spans.at(-2).start-draw.spans.at(-2).frames,RATE);
+      }
+      if(n<full) assert.equal(current.frames-zero.frames,(n-1)*RATE*c.pause);
+      if(id==="guided-meditation" || id==="body-scan-current")
+        assert.match(current.spans.at(-1).clip,/finish-expanded--over$/);
+    }
+    assert.throws(()=>plan(c, Math.random,{...original.choices,omitted:[1]}));
+  }
+});
+test("upgrade preserves renamed starters, edited drafts, deleted starters and the active mix",()=>{
+  const config=guidedDefault("together");
+  const baseline=clone(config);
+  const old={language:"en",presets:[{id:"together",name:"Mine",config:baseline}],
+    config:{...config,pause:1},editing:"together",studioPresets:true,
+    session:{plan:plan(config,Math.random,"a".repeat(10))}};
+  const oldPlan=clone(old.session.plan);
+  migratePresets(old); migratePresets(old);
+  assert.deepEqual(old.presets.map(p=>p.name),["Mine","One at a Time","Mine (edited)"]);
+  assert.deepEqual(old.presets[0].config,baseline);
+  assert.deepEqual(old.presets[2].config,old.config);
+  assert.deepEqual(old.session.plan,oldPlan);
+  old.presets=[];migratePresets(old);assert.deepEqual(old.presets,[]);
 });

@@ -1041,3 +1041,73 @@ button[aria-checked=true]:after { left:24px; top:12px; width:24px; height:24px; 
   #sheet[data-kind=presets] { width:calc(100vw - 32px); }
   #app { min-height:590px; }
 }
+
+/* The clock sheet keeps the type and audio action beside its centered grip. */
+#sheet[data-kind=time] header { display:none; }
+#clock-tools {
+  display:flex; align-items:center; justify-content:space-between;
+  position:sticky; top:0; z-index:5; margin-top:-48px; pointer-events:none;
+}
+#clock-tools > * { pointer-events:auto; }
+#meditation-type { max-width:calc(50% - 24px); border:0; padding:0; font-size:.9rem; }
+#export-audio, #cue-undo, #export-error button, #timing-warning button { color:var(--sage); }
+#export-error, #timing-warning { display:flex; gap:8px; align-items:center; justify-content:center;
+  text-align:center; font-size:.9rem; min-height:48px; color:#e5b3ac; overflow-wrap:anywhere; }
+#export-error button, #timing-warning button { flex-shrink:0; max-width:44%; padding-inline:8px; }
+#sheet[data-kind=time] .time-header input { width:100%; min-width:0; min-height:48px; }
+#sheet[data-kind=time] .time-total { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; padding:4px 0; }
+.time-total .wheel-total { grid-column:2; font-size:clamp(1.7rem,8vw,2.1rem); }
+#time-chimes { justify-self:start; }
+#guided-voice { justify-self:end; min-width:0; border:0; font-size:.9rem; padding:0; }
+.guidance {
+  padding:12px 0 4px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  justify-items:center; text-align:center; gap:8px;
+}
+.guidance:not(:has(#sections)) { grid-template-columns:1fr; }
+.guidance label { align-self:end; color:#aabfbe; font-size:.9rem; }
+.guidance output { color:var(--sky); font-size:1.125rem; }
+.guidance input[type=range] {
+  writing-mode:vertical-lr; direction:rtl; width:72px; height:clamp(135px,28dvh,192px);
+  touch-action:none; accent-color:var(--sky);
+}
+#interval-cues { display:flex; flex-direction:column; align-items:center; padding:0; min-width:48px; }
+#new-preset { display:flex; gap:8px; align-items:center; color:var(--sage); text-align:left; }
+#new-preset svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; flex:none; }
+#sheet[data-kind=presets] .preset-actions { justify-content:start; }
+#sheet[data-kind=presets] .preset { scroll-margin-block:58px 8px; }
+#sheet[data-kind=presets] .undo span { overflow-wrap:anywhere; }
+#sheet[data-kind=presets] .delete-confirm { padding:8px 8px 8px 0; }
+#sheet[data-kind=presets] .delete-confirm span { flex-basis:100%; }
+#sheet[data-kind=presets] .delete-confirm button { padding:0 12px; }
+#sheet[data-kind=chimes] #cue-undo { margin-right:auto; }
+@media (max-width:380px) {
+  #sheet[data-kind=time] { padding-inline:14px; }
+  #meditation-type { font-size:.85rem; }
+}
+
+#chart { touch-action:pan-y; margin-bottom:0; }
+#chart .absent { flex:1; background:transparent; }
+#chart .absent:after { content:""; display:block; margin:auto; width:4px; height:4px; border-radius:50%; background:var(--quiet); }
+#chart .zero { max-height:2px; background:var(--quiet); }
+#chart .chosen { background:var(--sage); }
+.axis { display:flex; text-align:center; font-size:.8rem; color:#abbfbe; cursor:pointer; padding:6px 0; }
+.axis span { flex:1; min-width:0; text-align:center; display:flex; justify-content:center; }
+.axis .chosen { color:var(--paper); font-weight:600; }
+#outside .row { flex-wrap:wrap; min-height:96px; align-content:start; }
+#outside .row button { white-space:nowrap; padding-inline:8px; }
+.registration { position:fixed; bottom:calc(80px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  z-index:4; background:var(--panel); padding:0 12px; box-shadow:0 4px 24px #0008; border-radius:18px; width:max-content; max-width:95vw; }
+#undo-remove, #undo-add { color:var(--sage); }
+.rule { scroll-margin-block:110px 48px; }
+
+.top .period { margin-right:auto; width:min(210px,calc(100% - 104px)); gap:2px; padding:0; }
+.top .period button { min-width:0; overflow-wrap:anywhere; }
+.controls:has(#interval-row:not([hidden])) { background:var(--panel); padding:6px; border-radius:24px; gap:0; }
+.controls:has(#interval-row:not([hidden])) .quick button:not(.selected) { background:none; }
+@media (max-height:450px) and (min-width:600px) {
+  #sheet[data-kind=time] { max-width:760px; width:95vw; max-height:calc(100dvh - 12px); }
+  #sheet[data-kind=time] #sheet-body { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; align-items:center; }
+  .time-header,.time-total,#timing-warning,#export-error { grid-column:1; }
+  #sheet[data-kind=time] .guidance, #sheet[data-kind=time] #sheet-body > .wheel-wrap { grid-column:2; grid-row:1/5; }
+  #sheet[data-kind=time] .sheet-quick { grid-column:1/-1; }
+}

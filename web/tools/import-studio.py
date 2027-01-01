@@ -15,6 +15,8 @@ assets = native / "assets"
 hashes = {name: digest for digest, name in
           (line.split() for line in (assets / "studio-sha256.txt").read_text().splitlines())}
 source = (native / "java/dev/kalle/onebreath/StudioCatalog.kt").read_text()
+source += (native / "java/dev/kalle/onebreath/OneAtATimeCatalog.kt").read_text().replace(
+    "val a =", "val one_at_a_time_a =").replace("val b =", "val one_at_a_time_b =")
 routes = {}
 files = {}
 for key, body in re.findall(r"val (\w+) = listOf\((.*?)\n    \)", source, re.S):
@@ -32,7 +34,7 @@ for key, body in re.findall(r"val (\w+) = listOf\((.*?)\n    \)", source, re.S):
     if total != 44100 * (840 if key.startswith("body_scan") else 600):
         raise ValueError(key)
     routes[key] = sections
-if len(routes) != 10 or len(files) != 247 or len(hashes) != len(files):
+if len(routes) != 12 or len(files) != 287 or len(hashes) != len(files):
     raise ValueError((len(routes), len(files), len(hashes)))
 
 manifest = web / "audio/provenance.json"

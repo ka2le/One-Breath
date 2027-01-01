@@ -77,6 +77,54 @@ export function silence(seconds) {
     parts.push(chunk.subarray(0, Math.min(chunk.length, count - n)));
   return new Blob(parts, { type: "audio/wav" });
 }
+const soundFile = sound => (sound === "double" ? "completion" : sound) +
+  (sound.includes("_") && sound !== "singing_bowl" ? ".flac" : ".wav");
+
+// Save the mix the clock is previewing, without advancing its cue queues.
+// Guided boundary bells are at half the sample rate of the spoken passages.
+export async function exportAudio(c, rotation, timeline) {
+  const rate = 22050;
+  if (timeline) {
+    const bell = new Int16Array(pcm(await fetchFile("completion.wav")));
+    const boundary = new Int16Array(2*bell.length);
+    for (let i=0;i<bell.length;i++) {
+      boundary[i*2] = bell[i];
+      boundary[i*2+1] = (bell[i]+(bell[i+1] ?? bell[i]))/2;
+    }
+    const audio = await assemble(timeline);
+    return new Blob([wavHeader(timeline.frames*2+2*boundary.byteLength),
+      boundary, audio.slice(44), boundary],{type:"audio/wav"});
+  }
+  const clips = new Map();
+  async function cue(event,index=0) {
+    const list = c.cues[event];
+    const sound = list[(rotation[event]+1+index)%list.length]?.sound;
+    if (!sound) return new Uint8Array();
+    if (!clips.has(sound)) {
+      const file = soundFile(sound), bytes = await fetchFile(file);
+      if (file.endsWith(".wav")) clips.set(sound,new Uint8Array(pcm(bytes)));
+      else {
+        const decoder = new OfflineAudioContext(1,1,rate);
+        const pcmData = (await decoder.decodeAudioData(bytes.slice(0))).getChannelData(0);
+        const samples = Int16Array.from(pcmData, n=>Math.min(32767,Math.max(-32768,Math.round(n*32768))));
+        clips.set(sound,new Uint8Array(samples.buffer));
+      }
+    }
+    return clips.get(sound);
+  }
+  const end = await cue("end"), seconds = c.minutes*60, step = c.interval || seconds;
+  const parts = [wavHeader(2*rate*seconds + end.length,rate)];
+  const silence = new Blob([new Uint8Array(rate*2*60)]);
+  for (let i=0;i<seconds;i+=step) {
+    const bell = i===0 ? await cue("start") : await cue("interval",i/step-1);
+    const bytes = 2*rate*Math.min(step,seconds-i);
+    parts.push(bell.subarray(0,bytes));
+    for (let remaining=bytes-bell.length;remaining>0;remaining-=silence.size)
+      parts.push(silence.slice(0,remaining));
+  }
+  return new Blob([...parts,end],{type:"audio/wav"});
+}
+
 export class Playback {
   constructor(hooks) {
     this.hooks = hooks;
@@ -128,13 +176,9 @@ export class Playback {
   }
   async buffer(sound) {
     if (!buffers.has(sound)) {
-      const ext =
-        sound.includes("_") && !["singing_bowl"].includes(sound)
-          ? "flac"
-          : "wav";
       buffers.set(
         sound,
-        fetchFile((sound === "double" ? "completion" : sound) + "." + ext)
+        fetchFile(soundFile(sound))
           .then((x) => this.ctx.decodeAudioData(x.slice(0)))
           .catch((e) => {
             buffers.delete(sound);

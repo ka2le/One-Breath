@@ -1,6 +1,6 @@
 // All One Breath Pages share an origin with other projects. Own only this
 // scope, the two namespaced caches and notifications carrying our tag.
-const shell = "one-breath-shell-20261212-1", audio = "one-breath-audio-v1";
+const shell = "one-breath-shell-20270101-1", audio = "one-breath-audio-v1";
 const files = ["./","index.html","style.css","app.js","audio.js","catalog.js","studio.js",
   "model.js","journal.js","language.js","grass.js","icon.svg","fonts/Roboto.ttf","audio/provenance.json"];
 const urls = new Set(files.map(path=>new URL(path,self.registration.scope).href));

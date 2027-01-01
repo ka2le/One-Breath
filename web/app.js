@@ -1,10 +1,10 @@
-import {today, pad, prepareJournal, sessions, period, stats, offset, register, undo, due, newReminder} from "./journal.js";
+import {today, pad, prepareJournal, sessions, period, stats, offset, register, removeRegistration, undo, due, newReminder} from "./journal.js";
 import {t, setLanguage, displayName} from "./language.js";
 import {grass} from "./grass.js";
 import {
   clone,
   meditationType, voice, withType, withVoice, migratePresets,
-  initial, isStudio, legacyPlan,
+  initial, isStudio, legacyPlan, guidance, makePreview,
   plan,
   duration,
   pauseForMinutes,
@@ -19,10 +19,37 @@ import {
   RATE,
   recordPractice,
 } from "./model.js";
-import { Playback } from "./audio.js";
+import { Playback, exportAudio } from "./audio.js";
 const $ = (s) => document.querySelector(s),
   key = "one-breath.meditation.v1";
-let state;
+const practices = {
+  chimes:"Chimes", breath:"Breath", body:"Body Scan", vision:"Vision",
+  sound:"Sound", together:"Split attention", "one-at-a-time":"One at a Time",
+};
+let state, upcoming = makePreview(), pausedEdit = null, removedCue = null;
+const previewDuration = c => c.guided ? upcoming(c).frames / RATE : duration(c);
+function timingOnly(c) {
+  const {sections,pause,...rest} = c;
+  return JSON.stringify(rest);
+}
+function configKey(c) {
+  const {sections,...rest} = c;
+  return JSON.stringify([rest,guidance(c).count]);
+}
+function reconcileEditor() {
+  const original = pausedEdit && configKey(pausedEdit.config) === configKey(state.config);
+  state.editing = original ? pausedEdit.editing : null;
+  if (state.session && !original) {
+    engine.stop();
+    state.session = null;
+    preparing = false;
+    message = "";
+  }
+  if (original) {
+    state.session = pausedEdit.session;
+    state.rotation = clone(pausedEdit.rotation);
+  }
+}
 try {
   state = JSON.parse(localStorage.getItem(key));
   if (
@@ -104,8 +131,6 @@ const escape = (s) =>
 const iconButton = (name, label, attrs = "") =>
   `<button class="icon" aria-label="${escape(t(label))}" data-tip="${escape(t(label))}" ${attrs}>${icon(name)}</button>`;
 function save() {
-  const selected = state.presets.find(p => p.id === state.editing);
-  if (selected) selected.current = clone(state.config);
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
@@ -135,19 +160,18 @@ function changed(mutator) {
   const before = JSON.stringify(state.config);
   mutator(state.config);
   if (JSON.stringify(state.config) !== before) {
-    if (state.session) {
-      engine.stop();
-      state.session = null;
-      preparing = false;
-      message = "";
-    }
+    reconcileEditor();
     if (!state.config.guided) state.timerConfig = clone(state.config);
     save();
     render();
   }
 }
 function title() {
-  return displayName(state.presets.find(p => p.id === state.editing));
+  const selected = state.presets.find(p => p.id === state.editing);
+  if (selected) return displayName(selected);
+  return state.config.guided ? t(practices[meditationType(state.config)]) + " · " +
+    (voice(state.config)==="glen" ? "Glen" : "Henry") + " *" : t("Custom");
+
 }
 function pickCue(event) {
   return nextCue(state, event);
@@ -222,7 +246,8 @@ async function start() {
   if (state.session?.status === "running") return;
   const fresh = !state.session;
   if (fresh) {
-    const resolved = plan(state.config);
+    const resolved = upcoming(state.config);
+    upcoming = makePreview();
     state.session = {
       id: crypto.randomUUID(),
       status: "preparing",
@@ -309,9 +334,18 @@ $("#chimes").onclick = () => openSheet("chimes");
 
 $("#interval").oninput = (e) =>
   changed((c) => (c.interval = intervals(c.minutes)[+e.target.value]));
+function shortcut(c, value) {
+  return c.guided ? guidance(c).count === guidance(c).full && c.pause === pauseForMinutes(c.guided, value, upcoming)
+    : c.minutes === value;
+}
 function quickValue(value) {
   changed((c) => {
-    if (c.guided) c.pause = pauseForMinutes(c.guided, value);
+    if (c.guided) {
+      const wasCut = guidance(c).count !== guidance(c).full;
+      delete c.sections;
+      c.pause = pauseForMinutes(c.guided, value, upcoming);
+      if (wasCut && !sheetType) notify(`${guidance(c).full} / ${guidance(c).full} · ${c.pause} s`);
+    }
     else {
       c.interval = resizeInterval(c.interval, c.minutes, value);
       c.minutes = value;
@@ -320,7 +354,7 @@ function quickValue(value) {
   if (sheetType === "time") syncWheel();
 }
 const moveGrass = grass($("#grass"));
-let historyVisible = false;
+let historyVisible = state.historyVisible === true;
 function label(selector, text, tip = text) {
   $(selector).setAttribute("aria-label",t(text));
   $(selector).dataset.tip = t(tip);
@@ -333,7 +367,7 @@ function render() {
   document.documentElement.lang = state.language;
   document.title = "One Breath · " + t(historyVisible ? "History" : "Meditate");
   label("#settings","Settings");
-  label("#presets", t("Meditation presets") + ", " + title(),"Presets");
+  label("#presets", t("Meditation presets") + ", " + title() + (!state.editing && state.config.guided ? ", "+t("Custom") : ""),"Presets");
   label("#history-info","About history");
   label("#chimes","Chimes");
   label("#stop","Stop meditation","Stop");
@@ -341,6 +375,9 @@ function render() {
   $(".sheet-handle").setAttribute("aria-label",t("Close settings sheet"));
   $("#interval").setAttribute("aria-label",t("Interval chime"));
   $("#history-info").innerHTML = icon("info");
+  $(".period").hidden = !historyVisible;
+  $("#week").textContent = t("Week");
+  $("#month").textContent = t("Month");
   $("#history-tab").innerHTML = icon("history")+t("History");
   $("#meditate-tab").innerHTML = icon("meditate")+t("Meditate");
   $("#history-tab").setAttribute("aria-pressed",historyVisible);
@@ -385,6 +422,7 @@ function render() {
   $("#pause-value").disabled = !canEdit;
   $("#pause-value").textContent = `${pauseLabel(c)} ${c.pause} s`;
   $("#interval-row").hidden = !!c.guided;
+  $("#chimes").innerHTML = icon(c.interval ? "bell" : "mute");
   $("#interval-label").textContent = t(intervalLabel(c.interval));
   $("#interval").max = intervals(c.minutes).length - 1;
   $("#interval").value = intervals(c.minutes).indexOf(c.interval);
@@ -402,7 +440,7 @@ function render() {
   $("#quick").innerHTML = (c.guided ? [10, 15, 20, 30] : [5, 10, 20, 30])
     .map(
       (v) =>
-        `<button aria-label="${v} ${t("minutes")}" ${canEdit ? "" : "disabled"} aria-pressed="${c.guided ? c.pause === pauseForMinutes(c.guided, v) : c.minutes === v}" class="${c.guided ? (c.pause === pauseForMinutes(c.guided, v) ? "selected" : "") : c.minutes === v ? "selected" : ""}" data-minutes="${v}">${v}</button>`,
+        `<button aria-label="${v} ${t("minutes")}" ${canEdit ? "" : "disabled"} aria-pressed="${shortcut(c,v)}" class="${shortcut(c,v) ? "selected" : ""}" data-minutes="${v}">${v}</button>`,
     )
     .join("");
   $("#quick")
@@ -414,7 +452,7 @@ function draw() {
   const canvas = $("#seeds"),
     ctx = canvas.getContext("2d"),
     s = state.session,
-    total = s?.total || duration(state.config),
+    total = s?.total || previewDuration(state.config),
     position = s?.status === "running" ? engine.position : s?.position || 0,
     remaining = Math.max(0, total - position);
   $("#time").textContent = clock(remaining);
@@ -499,6 +537,8 @@ window.addEventListener("popstate", e => {
   else backOrClose();
 });
 function closeSheet() {
+  clearTimeout(wheelTimer);
+  pausedEdit = removedCue = null;
   dropModal();
   stack = [];
   editingRule = null;
@@ -545,7 +585,11 @@ function backOrClose() {
     showSheet(prev.type);
     $("#sheet").scrollTop = prev.scroll;
     const target = prev.focus && $(prev.focus);
-    if (target) { target.focus({preventScroll:true}); target.scrollIntoView({block:"nearest"}); }
+    if (target) {
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"nearest"});
+      if (target.id==="edit-"+addedRule) $("#undo-add")?.scrollIntoView({block:"nearest"});
+    }
     return;
   }
   if (sheetType === "preset-info") {
@@ -576,7 +620,10 @@ function backOrClose() {
     $(`[data-event="${event}"] [data-add]`)?.focus();
     return;
   }
-  if (sheetType === "chimes" && chimesReturn) { chimesReturn = null; showSheet("time"); $("#time-chimes").focus(); return; }
+  if (sheetType === "chimes" && chimesReturn) {
+    const source = chimesReturn === "interval" ? "#interval-cues" : "#time-chimes";
+    chimesReturn = null; showSheet("time"); $(source).focus(); return;
+  }
   closeSheet();
 }
 function back() {
@@ -608,6 +655,9 @@ function showSheet(type) {
   if (editable()) engine.stopSources();
   preview = null;
   picker = null;
+  if (type !== "chimes") removedCue = null;
+  if (!pausedEdit && ["time","chimes"].includes(type) && editable())
+    pausedEdit = {config:clone(state.config),editing:state.editing,session:state.session,rotation:clone(state.rotation)};
   sheetType = type;
   $("#sheet").dataset.kind = type;
   $("#presets").setAttribute("aria-expanded",type==="presets");
@@ -631,6 +681,8 @@ function showSheet(type) {
   label("#sheet-close",destination);
   $("#sheet").classList.toggle("child", !!prev);
   $("#remove-reminder")?.remove();
+  $("#cue-undo")?.remove();
+  $("#clock-tools")?.remove();
   $("#sheet").scrollTop = 0;
   $("#sheet-label").textContent = "";
   $("#sheet-body").innerHTML = "";
@@ -671,21 +723,59 @@ let namingPreset = false,
   confirmingDelete = null,
   chimesReturn = null,
   presetScroll = 0;
+function guidedControls(c) {
+  const {min,full} = guidance(c);
+  return `<div class="guidance">
+    <label for="pause-seconds">${t("Average pause")}</label>
+    ${min<full ? `<label for="sections">${t("Amount of guidance")}</label>` : ""}
+    <output for="pause-seconds"></output>
+    ${min<full ? '<output for="sections"></output>' : ""}
+    <input id="pause-seconds" type="range" min="0" max="300">
+    ${min<full ? `<input id="sections" type="range" min="${min}" max="${full}" list="ticks">
+       <datalist id="ticks">${Array.from({length:full-min+1},(_,i)=>`<option value="${min+i}"></option>`).join("")}</datalist>` : ""}
+  </div>`;
+}
 function renderWheel() {
+  clearTimeout(wheelTimer);
   const c = state.config,
     guided = !!c.guided,
     value = guided ? c.pause : c.minutes,
     min = guided ? 0 : 1,
     max = guided ? 300 : 180;
   $("#sheet-body").innerHTML =
-    `${timeHeader(c)}<div class="time-total">${guided ? "" : iconButton("bell", "Chimes", 'id="time-chimes"')}<div class="wheel-total">${clock(duration(c))}</div>${guided ? voiceControl(c) : ""}</div>${guided ? `<div class="wheel-caption">${pauseLabel(c)}</div>` : ""}<div class="wheel-wrap"><div class="wheel" tabindex="0" role="spinbutton" aria-label="${t(guided ? "Practice pause seconds" : "Meditation minutes")}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}">${Array.from({ length: max - min + 1 }, (_, i) => `<button tabindex="-1" data-value="${i + min}">${i + min}</button>`).join("")}</div><span class="wheel-unit">${guided ? "s" : "min"}</span>${guided ? "" : `<div class="wheel-interval"><span class="wheel-bell">${icon(c.interval ? "bell" : "mute")}</span><span id="wheel-interval-value">${t(intervalLabel(c.interval))}</span><input id="wheel-interval" type="range" aria-label="${t("Interval chime")}"></div>`}</div><div class="quick sheet-quick"></div>`;
+    `${timeHeader(c)}<div class="time-total">${guided ? "" : iconButton("bell", "Chimes", 'id="time-chimes"')}
+      <div class="wheel-total"></div>${guided ? voiceControl(c) : ""}</div>
+    <div id="timing-warning" role="status"></div>
+    ${guided ? guidedControls(c) : `<div class="wheel-wrap">
+      <div class="wheel" tabindex="0" role="spinbutton" aria-label="${t("Meditation minutes")}" aria-valuemin="1" aria-valuemax="180" aria-valuenow="${value}">
+      ${Array.from({length:180},(_,i)=>`<button tabindex="-1" data-value="${i+1}">${i+1}</button>`).join("")}</div>
+      <span class="wheel-unit">min</span>
+      <div class="wheel-interval"><button id="interval-cues" aria-label="${t("Interval chime")}">
+        <span class="wheel-bell"></span><span id="wheel-interval-value"></span></button>
+        <input id="wheel-interval" type="range" aria-label="${t("Interval chime")}"></div></div>`}
+    <div class="quick sheet-quick"></div>`;
   bindTimeHeader();
+  if (guided) {
+    $("#pause-seconds").oninput = e => {
+      changed(c => c.pause = +e.target.value);
+      syncWheel(false);
+    };
+    $("#sections")?.addEventListener("input",e=>{
+      changed(c => {
+        if (+e.target.value === guidance(c).full) delete c.sections;
+        else c.sections = +e.target.value;
+      });
+      syncWheel(false);
+    });
+    syncWheel();
+    return;
+  }
   const wheel = $(".wheel");
   wheel.onscroll = () => {
     if (wheelSync) return;
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => {
-      if (sheetType !== "time") return;
+      if (sheetType !== "time" || !wheel.isConnected) return;
       const v = Math.max(
         min,
         Math.min(max, Math.round(wheel.scrollTop / 48) + min),
@@ -748,7 +838,17 @@ function syncWheel(scroll = true) {
     guided = !!c.guided,
     value = guided ? c.pause : c.minutes,
     wheel = $(".wheel");
-  if (!wheel) return;
+  if (guided) {
+    const {count,full} = guidance(c);
+    $("#pause-seconds").value = c.pause;
+    $("#pause-seconds").setAttribute("aria-valuetext", c.pause+" s");
+    $('output[for=pause-seconds]').textContent = c.pause+" s";
+    if ($("#sections")) {
+      $("#sections").value = count;
+      $("#sections").setAttribute("aria-valuetext", count+" / "+full);
+      $('output[for=sections]').textContent = count+" / "+full;
+    }
+  } else {
   wheel.setAttribute("aria-valuenow", value);
   wheel
     .querySelectorAll("button")
@@ -758,7 +858,22 @@ function syncWheel(scroll = true) {
     wheel.scrollTop = (value - (guided ? 0 : 1)) * 48;
     requestAnimationFrame(() => (wheelSync = false));
   }
-  $(".wheel-total").textContent = clock(duration(c));
+  }
+  $(".wheel-total").textContent = clock(state.session?.total ?? previewDuration(c));
+  if ($("#time-name")) $(".time-header").hidden = !state.editing;
+  const warning = $("#timing-warning");
+  const detached = pausedEdit?.session && !state.session;
+  warning.hidden = !pausedEdit?.session;
+  warning.textContent = detached ? t("Changes end this paused session.","Ändringar avslutar det pausade passet.") : "";
+  if (detached && c.guided && timingOnly(pausedEdit.config)===timingOnly(c)) {
+    const restore = document.createElement("button");
+    restore.textContent = t("Restore timing");
+    restore.onclick = () => {
+      changed(()=>{ state.config=clone(pausedEdit.config); });
+      syncWheel(); $("#pause-seconds").focus();
+    };
+    warning.append(restore);
+  }
   if (!guided) {
     const input = $("#wheel-interval");
     input.style.cssText =
@@ -776,20 +891,12 @@ function syncWheel(scroll = true) {
   $(".sheet-quick").innerHTML = (guided ? [10, 15, 20, 30] : [5, 10, 20, 30])
     .map(
       (v) =>
-        `<button data-minutes="${v}" aria-pressed="${guided ? c.pause === pauseForMinutes(c.guided, v) : c.minutes === v}" class="${(guided ? c.pause === pauseForMinutes(c.guided, v) : c.minutes === v) ? "selected" : ""}" aria-label="${v} ${t("minutes")}">${v}</button>`,
+        `<button data-minutes="${v}" aria-pressed="${shortcut(c,v)}" class="${(shortcut(c,v)) ? "selected" : ""}" aria-label="${v} ${t("minutes")}">${v}</button>`,
     )
     .join("");
   $(".sheet-quick")
     .querySelectorAll("button")
     .forEach((b) => (b.onclick = () => quickValue(+b.dataset.minutes)));
-}
-function replaceConfiguration(next) {
-  if (JSON.stringify(next) === JSON.stringify(state.config)) return;
-  checkpoint(); engine.stop(); releaseWake();
-  state.session = null; preparing = false; message = "";
-  state.config = clone(next);
-  state.rotation = { start: -1, interval: -1, end: -1 };
-  save(); render();
 }
 function loadPreset(id) {
   const p = state.presets.find(p => p.id === id);
@@ -797,7 +904,7 @@ function loadPreset(id) {
   // Switching always ends the old practice, even if its configuration is identical.
   checkpoint(); engine.stop(); releaseWake();
   state.session = null; preparing = false; message = "";
-  save(); state.editing = id; state.config = clone(p.current || p.config);
+  save(); state.editing = id; state.config = clone(p.config);
   state.rotation = { start: -1, interval: -1, end: -1 };
   namingPreset = false; save(); closeSheet(); render();
 }
@@ -806,13 +913,52 @@ function rename(id, value) {
   if (!name) return;
   let p = state.presets.find(p => p.id === id);
   if (!p) {
-    p = {id: crypto.randomUUID(), name, config: clone(state.config), current: clone(state.config)};
+    p = {id: crypto.randomUUID(), name, config: clone(state.config)};
     state.presets.push(p); state.editing = p.id;
   }
   p.name = name; save(); render();
 }
+let exporting = false, exportError = "";
+function renderExport() {
+  const action = $("#export-audio");
+  if (!action) return;
+  action.disabled = exporting;
+  action.innerHTML = exporting ? "…" : icon("download");
+  label("#export-audio",exporting ? t("Saving audio","Sparar ljud") : "Download meditation audio");
+  const error = $("#export-error");
+  error.hidden = !exportError;
+  error.textContent = exportError;
+  if (exportError) {
+    const retry = document.createElement("button");
+    retry.textContent = t("Retry","Försök igen");
+    retry.onclick = download;
+    error.append(retry);
+  }
+}
+async function download() {
+  if (exporting) return;
+  const filename = title().replace(/[\\/:*?"<>|]+/g,"").trim() + ".wav";
+  exporting = true; exportError = ""; renderExport();
+  try {
+    const blob = await exportAudio(clone(state.config),clone(state.rotation),state.session?.plan || upcoming(state.config));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  } catch (e) {
+    exportError = t("Couldn’t save WAV","Kunde inte spara WAV")+" · "+e.message;
+    if (!$("#export-error")) notify(exportError);
+  } finally { exporting=false; renderExport(); }
+}
 function timeHeader(c) {
-  return `<div class="time-header"><input id="time-name" aria-label="${t("Meditation name")}" maxlength="80" value="${escape(title())}"><select id="meditation-type" aria-label="${t("Meditation type")}">${[["chimes","Chimes"],["breath","Guided Breath"],["body","Guided Body Scan"],["vision","Guided Vision"],["sound","Guided Sound"],["together","Guided Together"]].map(([id,label]) => `<option value="${id}" ${meditationType(c) === id ? "selected" : ""}>${t(label)}</option>`).join("")}</select></div>`;
+  $("#clock-tools")?.remove();
+  $(".sheet-handle").insertAdjacentHTML("afterend",`<div id="clock-tools">
+    <select id="meditation-type" aria-label="${t("Meditation type")}">${Object.entries(practices).map(([id,label]) =>
+      `<option value="${id}" ${meditationType(c)===id ? "selected" : ""}>${t(label)}</option>`).join("")}</select>
+    ${iconButton("download","Download meditation audio",'id="export-audio"')}</div>`);
+  return `<div id="export-error" role="alert" hidden></div>
+    <div class="time-header" ${state.editing ? "" : "hidden"}><input id="time-name" aria-label="${t("Meditation name")}" maxlength="80" value="${escape(title())}"></div>`;
 }
 function voiceControl(c) {
   if (!["body","breath"].includes(meditationType(c))) return "";
@@ -823,14 +969,25 @@ function bindTimeHeader() {
   name.oninput = () => rename(state.editing, name.value);
   name.onblur = () => { name.value = title(); };
   name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
-  $("#meditation-type").onchange = e => { changed(c => Object.assign(c, withType(c,e.target.value))); renderWheel(); $("#meditation-type").focus(); };
-  $("#guided-voice")?.addEventListener("change", e => { changed(c => Object.assign(c, withVoice(c,e.target.value))); renderWheel(); $("#guided-voice").focus(); });
+  $("#export-audio").onclick = download;
+  renderExport();
+  function replace(next,selector) {
+    changed(()=>{state.config = next;});
+    renderWheel();
+    $(selector).focus({preventScroll:true});
+  }
+  $("#meditation-type").onchange = e => replace(withType(state.config,e.target.value),"#meditation-type");
+  $("#guided-voice")?.addEventListener("change",e=>replace(withVoice(state.config,e.target.value),"#guided-voice"));
   $("#time-chimes")?.addEventListener("click", () => { chimesReturn = "time"; openSheet("chimes"); });
+  $("#interval-cues")?.addEventListener("click", () => {
+    state.lastChimeEvent = "interval";
+    chimesReturn = "interval"; openSheet("chimes");
+  });
 }
-function presetSummary(c) {
+function presetSummary(c,name) {
   if (!c.guided) return c.minutes + " min · " + t(intervalLabel(c.interval));
-  const name = {breath:"Guided Breath",body:"Guided Body Scan",vision:"Guided Vision",sound:"Guided Sound",together:"Guided Together"}[meditationType(c)];
-  return t(name) + " · " + clock(duration(c));
+  const type = t(practices[meditationType(c)]);
+  return (name===type ? "" : type+" · ") + clock(previewDuration(c));
 }
 function anchorMenu() {
   $("#sheet").style.setProperty("--anchor-left",$("#presets").getBoundingClientRect().left + "px");
@@ -840,20 +997,36 @@ window.addEventListener("resize",anchorMenu);
 function renderPresets() {
   anchorMenu();
   const body = $("#sheet-body"), old = body.querySelector(".preset-list") ? $("#sheet").scrollTop : presetScroll;
-  body.innerHTML = `<div class="preset-actions">${iconButton("upload","Reset to saved settings",'id="preset-reset"')}${iconButton("download","Save current settings",'id="preset-save"')}${iconButton("add","New meditation",'id="new-preset"')}</div>${deletion ? `<div class="undo"><span>${t("Deleted")} ${escape(displayName(deletion.preset))}</span><button id="undo">${t("Undo")}</button></div>` : ""}<div class="preset-list">${state.presets.map(p => `<div class="preset ${state.editing === p.id ? "selected" : ""}" data-id="${p.id}">${namingPreset === p.id ? `<input aria-label="${t("Preset name")}" maxlength="80" value="${escape(displayName(p))}">${confirmingDelete === p.id ? `<div class="delete-confirm"><span>${t("Delete")} ${escape(displayName(p))}?</span><button data-keep>${t("Keep")}</button><button data-confirm>${t("Delete")}</button></div>` : iconButton("close",`${t("Delete preset")} ${displayName(p)}`,"data-delete")}` : `<button class="preset-select" aria-pressed="${p.id===state.editing}" aria-label="${t("Load preset")} ${escape(displayName(p))}"><span>${escape(displayName(p))}</span><small>${presetSummary(p.current || p.config)}</small></button>${iconButton("edit",`${t("Rename preset")} ${displayName(p)}`,"data-rename")}`}</div>`).join("")}</div>`;
+  const deletionName = p => {
+    const time = clock(previewDuration(p.config));
+    return displayName(p) + (state.presets.some(other=>displayName(other)===displayName(p) &&
+      clock(previewDuration(other.config)) !== time) ? " · " + time : "");
+  };
+  body.innerHTML = `<div class="preset-actions">
+    <button id="new-preset">${icon("add")}${t("Save as new preset")}</button></div>
+    ${deletion ? `<div class="undo"><span>${t("Deleted")} ${escape(deletion.name || displayName(deletion.preset))}</span><button id="undo">${t("Undo")}</button></div>` : ""}
+    <div class="preset-list">${state.presets.map(p => `
+      <div class="preset ${state.editing === p.id ? "selected" : ""}" data-id="${p.id}">
+      ${namingPreset === p.id ?
+        `<input aria-label="${t("Preset name")}" maxlength="80" value="${escape(displayName(p))}">
+          ${confirmingDelete === p.id ? `<div class="delete-confirm"><span>${t("Delete")} ${escape(deletionName(p))}?</span>
+          <button data-keep>${t("Keep")}</button><button data-confirm>${t("Delete")}</button></div>` :
+            iconButton("close",`${t("Delete preset")} ${displayName(p)}`,"data-delete")}` :
+        `<button class="preset-select" aria-pressed="${p.id===state.editing}" aria-label="${t("Load preset")} ${escape(displayName(p))}">
+        <span>${escape(displayName(p))}</span><small>${presetSummary(p.config,displayName(p))}</small></button>
+        ${iconButton("edit",`${t("Rename preset")} ${displayName(p)}`,"data-rename")}`}</div>`).join("")}</div>`;
   $("#sheet-label").replaceChildren(body.querySelector(".preset-actions"));
   $("#sheet").scrollTop = old;
   $("#sheet").onscroll = () => {if (sheetType === "presets") presetScroll = $("#sheet").scrollTop;};
-  $("#preset-reset").disabled = !state.presets.some(p => p.id === state.editing);
-  $("#preset-reset").onclick = () => { const p = state.presets.find(p => p.id === state.editing); if (p) {replaceConfiguration(p.config); renderPresets();} };
-  $("#preset-save").onclick = () => {
-    let p = state.presets.find(p => p.id === state.editing);
-    if (!p) { rename(null,"NEW MEDITATION"); p = state.presets.find(p => p.id === state.editing); }
-    p.config = clone(state.config); save(); renderPresets(); notify(t("Saved") + " " + displayName(p));
-  };
   $("#new-preset").onclick = () => {
-    const p = { id: crypto.randomUUID(), name: "NEW MEDITATION", config: clone(state.config), current: clone(state.config) };
-    save(); state.presets.push(p); state.editing = p.id; save(); closeSheet(); render();
+    if (state.presets.length>=1024) return notify(t("Delete a preset to make room.","Ta bort ett förval för att få plats."));
+    rename(null,t("NEW MEDITATION"));
+    namingPreset = state.editing;
+    confirmingDelete = null;
+    renderPresets();
+    const name = $(".preset.selected input");
+    name.focus(); name.select();
+    name.scrollIntoView({block:"nearest"});
   };
   body.querySelectorAll(".preset").forEach(row => {
     const id = row.dataset.id;
@@ -864,13 +1037,13 @@ function renderPresets() {
       input.oninput = () => rename(id,input.value);
       input.onkeydown = e => { if(e.key === "Enter") { e.preventDefault(); namingPreset=false; renderPresets(); } };
     }
-    row.querySelector("[data-delete]")?.addEventListener("click", () => { confirmingDelete = id; renderPresets(); });
+    row.querySelector("[data-delete]")?.addEventListener("click", () => { confirmingDelete = id; renderPresets(); $("[data-keep]").focus(); });
     row.querySelector("[data-keep]")?.addEventListener("click", () => { confirmingDelete=null; renderPresets(); });
     row.querySelector("[data-confirm]")?.addEventListener("click", () => {
       const index=state.presets.findIndex(p => p.id === id);
-      state.deletion=deletion={preset:clone(state.presets[index]),index}; state.presets.splice(index,1);
+      state.deletion=deletion={preset:clone(state.presets[index]),name:deletionName(state.presets[index]),index}; state.presets.splice(index,1);
       if(state.editing === id) state.editing=null;
-      namingPreset=false; confirmingDelete=null; save(); renderPresets(); render();
+      namingPreset=false; confirmingDelete=null; save(); renderPresets(); render(); $("#undo").focus();
     });
   });
   $("#undo")?.addEventListener("click", () => { state.presets.splice(deletion.index,0,deletion.preset); state.deletion=deletion=null; save(); renderPresets(); });
@@ -896,14 +1069,16 @@ function entryLabel(item) {
     escape([sound, vibration].filter(Boolean).join(" · "));
 }
 async function editCues(fn) {
+  removedCue = null;
   const scroll = $("#sheet").scrollTop;
   checkpoint();
   const previousInterval = JSON.stringify(state.config.cues.interval);
   if (editable()) engine.stopSources();
   preview = null;
   fn();
+  if (editable()) reconcileEditor(); else state.editing = null;
   if (!state.config.guided) state.timerConfig = clone(state.config);
-  if (state.session && previousInterval !== JSON.stringify(state.config.cues.interval)) {
+  if (state.session?.status==="running" && previousInterval !== JSON.stringify(state.config.cues.interval)) {
     state.session.intervalRotation = -1;
     state.session.intervals = state.config.interval ? Math.floor(engine.position / state.config.interval) : 0;
   }
@@ -918,11 +1093,8 @@ async function editCues(fn) {
       pause(e.message || "Audio could not load. Resume to retry.");
       notify(e.message || "Audio could not load.");
     }
-  } else if (state.session) {
-    engine.stop();
-    state.session = null;
-    render();
   }
+  render();
   renderChimes();
   $("#sheet").scrollTop = scroll;
 }
@@ -935,6 +1107,22 @@ function renderChimes() {
   $("#sheet-label").innerHTML = picker
     ? `<span>${t(picker.event[0].toUpperCase() + picker.event.slice(1))}</span><div class="picker-switch">${iconButton("bell", "Sounds", 'data-picker-type="sound" aria-pressed="' + (picker.type === "sound") + '"')}${iconButton("vibrate", "Vibrations", 'data-picker-type="vibration" aria-pressed="' + (picker.type === "vibration") + '"')}</div>`
     : "";
+  $("#cue-undo")?.remove();
+  if (removedCue && !picker) {
+    const action = document.createElement("button");
+    action.textContent = t("Undo");
+    action.id="cue-undo";
+    action.setAttribute("aria-label",t("Undo removal")+" · "+entryName(removedCue.item));
+    action.onclick = () => {
+      const {event,index,item,rotation} = removedCue;
+      editCues(()=>{
+        state.config.cues[event].splice(index,0,item);
+        state.rotation[event] = rotation;
+      });
+      $(`[data-event="${event}"] [data-index="${index}"] [data-preview]`)?.focus();
+    };
+    $("#sheet-label").append(action);
+  }
   const body = $("#sheet-body"),
     disabled = !!state.config.guided,
     pickerScroll = body.querySelector(".picker-options")?.scrollTop || 0,
@@ -960,7 +1148,7 @@ function renderChimes() {
     : picker ? pickerHTML() : `<div class="queues">${["start", "interval", "end"]
         .map(
           (event) =>
-            `<section class="queue-section" data-event="${event}"><div class="queue-head"><span>${t(event[0].toUpperCase() + event.slice(1))}</span>${iconButton("add", t(`Add ${event} sound or vibration`, `Lägg till ljud eller vibration · ${t(event[0].toUpperCase()+event.slice(1))}`), "data-add")}</div>${state.config.cues[event].length ? "" : `<div class="empty-queue" aria-label="${t(event[0].toUpperCase()+event.slice(1))} · ${t("Off")}">${icon("mute")}</div>`}<ol class="queue">${state.config.cues[
+            `<section class="queue-section" data-event="${event}"><div class="queue-head"><span>${t(event[0].toUpperCase() + event.slice(1))}${event==="interval" && !state.config.interval ? " · "+t("Off") : ""}</span>${iconButton("add", t(`Add ${event} sound or vibration`, `Lägg till ljud eller vibration · ${t(event[0].toUpperCase()+event.slice(1))}`), "data-add")}</div>${state.config.cues[event].length ? "" : `<div class="empty-queue" aria-label="${t(event[0].toUpperCase()+event.slice(1))} · ${t("Off")}">${icon("mute")}</div>`}<ol class="queue">${state.config.cues[
               event
             ]
               .map(
@@ -1029,6 +1217,7 @@ function renderChimes() {
       };
       row.querySelector("[data-remove]").onclick = () =>
         editCues(() => {
+          removedCue={event,index:i,item,rotation:state.rotation[event]};
           state.config.cues[event].splice(i, 1);
           state.rotation[event] = -1;
           reorder = null;
@@ -1284,6 +1473,8 @@ function restore() {
       validate(data.state);
       engine.stop();
       state = data.state;
+      historyVisible = state.historyVisible===true;
+      addedRule=removedRule=null;
       deletion = state.deletion || null;
       if (state.session) state.session.status = "paused";
       message = "";
@@ -1302,6 +1493,7 @@ function validate(s) {
   migratePresets(s);
   const all = [...s.presets];
   if (s.deletion) {
+    if (s.deletion.name != null && typeof s.deletion.name !== "string") throw Error("Invalid preset.");
     if (!Number.isInteger(s.deletion.index) || s.deletion.index < 0 || !s.deletion.preset)
       throw Error("Invalid preset.");
     all.push(s.deletion.preset);
@@ -1313,7 +1505,7 @@ function validate(s) {
     ["start", "interval", "end"].some(
       (e) => !Number.isInteger(s.rotation[e]) || s.rotation[e] < -1,
     ) ||
-    s.presets.length > 503 ||
+    s.presets.length > 1024 ||
     new Set(all.map((p) => p.id)).size !== all.length
   )
     throw Error("Invalid saved meditation data.");
@@ -1328,7 +1520,7 @@ function validate(s) {
       c.minutes > 180 ||
       !Number.isInteger(c.interval) ||
       !intervals(c.minutes).includes(c.interval) ||
-      !["guided-meditation", "body-scan", "breath-glen-a", "body-scan-glen-a", "body-scan-current", "vision", "sound", "together", null].includes(c.guided)
+      !["guided-meditation", "body-scan", "breath-glen-a", "body-scan-glen-a", "body-scan-current", "vision", "sound", "together", "one-at-a-time", null].includes(c.guided)
     )
       throw Error("Invalid meditation settings.");
     if (
@@ -1336,6 +1528,10 @@ function validate(s) {
       (!Number.isInteger(c.pause) || c.pause < 0 || c.pause > 300)
     )
       throw Error("Invalid practice pause.");
+    if (c.sections != null) {
+      const {min,full,count} = guidance(c);
+      if (!Number.isInteger(count) || count < min || count > full) throw Error("Invalid guidance level.");
+    }
     for (const event of ["start", "interval", "end"])
       if (
         !Array.isArray(c.cues[event]) ||
@@ -1367,7 +1563,7 @@ function validate(s) {
     )
       throw Error("Invalid checkpoint.");
     if (Boolean(s1.plan) !== Boolean(s.config.guided)) throw Error("Invalid checkpoint.");
-    if (s1.plan?.version === 3 && isStudio(s.config.guided)) {
+    if (s1.plan?.version===4 || (s1.plan?.version === 3 && isStudio(s.config.guided))) {
       const resolved = plan(s.config, Math.random, s1.plan.choices);
       if (JSON.stringify(resolved) !== JSON.stringify(s1.plan) ||
           Math.abs(s1.total - resolved.frames/RATE) > 0.001) throw Error("Invalid audio timeline.");
@@ -1435,6 +1631,8 @@ window.addEventListener("storage", (e) => {
         validate(next);
         if (next.session) next.session.status = "paused";
         state = next;
+        if (sheetType) closeSheet();
+        addedRule=removedRule=null;
         deletion = state.deletion || null;
         render();
       } catch {}
@@ -1486,12 +1684,12 @@ function renderHelp(body) {
     notes.append(p);
   };
   if (["preset-info","info"].includes(sheetType)) {
-    paragraph("Tap the clock to change the duration, practice or narrator. Pause before editing. Changing the setup while paused ends that session and keeps the elapsed time.",
-      "Tryck på klockan för att ändra längd, övning eller röst. Pausa före ändringar. Ändringar i ett pausat pass avslutar det och behåller den tid som gått.");
-    paragraph("Tap the preset name to switch. Each preset keeps your last changes. Save replaces its saved version and Reset returns to it. Use + to copy the current setup, or the pen to rename or delete a preset.",
-      "Tryck på förvalets namn för att byta. Varje förval behåller dina ändringar. Spara ersätter den sparade versionen och Återställ hämtar den. Tryck på + för att kopiera inställningarna eller på pennan för att byta namn eller radera.");
-    paragraph("Glen guides all five practices in English. Breath and Body Scan also offer Henry. Play varies the wording automatically where available. Resume keeps the same take. The pause wheel adjusts Glen’s average silence between sections. Even at zero, instructions, tones and closing pauses stay intact.",
-      "Glen leder alla fem övningarna på engelska. Andning och Kroppsskanning finns även med Henry. Formuleringarna varieras automatiskt där det finns alternativ. När du fortsätter behålls samma inspelning. Paushjulet ändrar snittpausen mellan Glens avsnitt. Även vid noll är instruktioner, toner och avslutande pauser kvar.");
+    paragraph("Tap the clock to change the practice or save a WAV with its pauses and chimes. Vibrations are silent in the file. Undo your edits before leaving the clock to keep a paused session.",
+      "Tryck på klockan för att ändra övning eller spara en WAV-fil med pauser och signaler. Vibrationssteg är tysta i filen. Ångra dina ändringar innan du lämnar klockan för att behålla det pausade passet.");
+    paragraph("Tap the name at the top to load a preset. Loading stops the session and replaces your edits. Save as new preset keeps a separate copy. Use the pen to rename or delete.",
+      "Tryck på namnet högst upp för att ladda ett förval. Det stoppar passet och ersätter dina ändringar. Spara som nytt förval skapar en egen kopia. Använd pennan för att byta namn eller ta bort.");
+    paragraph("Glen guides all six practices in English. Breath and Body Scan also offer Henry. Play varies the recording and Resume keeps your mix. Less guidance keeps the core sections and shortens the ending. A minute shortcut restores all sections.",
+      "Glen leder alla sex övningarna på engelska. Andning och Kroppsskanning finns även med Henry. Formuleringarna varieras medan Återuppta behåller inspelningen. Mindre guidning behåller kärnavsnitten och förkortar avslutningen. Minutknapparna återställer alla avsnitt.");
   }
   if (sheetType === "info") {
     paragraph("Chimes rotate one sound or vibration at a time in each list. Drag a grip or tap it to move a cue. Repeat an entry to hear it more often. Empty lists are silent. Guided practices use Double at the start and end.",
@@ -1523,8 +1721,8 @@ function renderHelp(body) {
   if (sheetType === "streak-info") {
     paragraph("Only days with completed meditations count. A gap of 3 days connects Monday and Thursday. If you skip Thursday the streak ends on Friday. Changing the gap recalculates both streaks.",
       "Bara dagar med slutförda meditationer räknas. Med tre dagars uppehåll hör måndag och torsdag ihop. Hoppar du över torsdagen bryts sviten på fredag. Båda sviterna räknas om när du ändrar uppehållet.");
-    paragraph("Register a meditation done elsewhere to count it for streaks and reminders. It adds a session without adding minutes. Undo removes only the last registration.",
-      "Registrera en meditation du gjort på annat håll så räknas den med för sviter och påminnelser. Den lägger till ett pass utan att lägga till minuter. Ångra tar bara bort den senaste registreringen.");
+    paragraph("Register an outside meditation for streaks and reminders without adding minutes. Select its date to add another or remove one. A brief Undo reverses your last change.",
+      "Registrera en meditation du gjort på annat håll så räknas den med för sviter och påminnelser. Den lägger till ett pass utan att lägga till minuter. Välj datum för att lägga till eller ta bort ett pass. Ångra återställer den senaste ändringen.");
   }
   if (sheetType === "reminder-help") {
     paragraph("Choose one or more weekdays and a local time for each reminder. Zero days means no completed meditation today. One day means the day after your last meditation or later. Completing or registering a session silences reminders for that day.",
@@ -1565,7 +1763,11 @@ const weekday = n => t(["","Mon","Tue","Wed","Thu","Fri","Sat","Sun"][n],
 function weekdays(list) {
   return t({"1234567":"Every day","12345":"Weekdays","67":"Weekends"}[list.join("")] || list.map(weekday).join(" · "));
 }
-let editingRule = null;
+let editingRule = null, addedRule = null, removedRule = null;
+function ruleChanged(rule) {
+  if (addedRule === rule.id) addedRule = null;
+  saveRule();
+}
 function saveRule() {
   if (state.reminders.some(r=>r.enabled)) state.trackingSince ??= today();
   save();
@@ -1577,8 +1779,21 @@ function renderReminders(body) {
     return `<div class="rule">
       <button id="edit-${rule.id}" data-edit="${rule.id}" aria-label="${t("Edit reminder")}, ${time}, ${summary}">${time}<small>${summary}</small></button>
       <button role="switch" id="toggle-${rule.id}" data-toggle="${rule.id}" aria-checked="${rule.enabled}" aria-label="${t("Reminder")}, ${time}, ${summary}"></button>
-    </div>`;
+    </div>${rule.id===addedRule ? `<button id="undo-add" class="text-action">${t("Undo addition")}</button>` : ""}`;
   }).join("");
+  if (removedRule) {
+    const {index,rule} = removedRule;
+    body.insertAdjacentHTML("afterbegin",`<div class="undo"><span>${pad(rule.hour)}:${pad(rule.minute)} · ${weekdays(rule.weekdays)}</span>
+      <button id="undo-remove">${t("Undo removal")}</button></div>`);
+    $("#undo-remove").onclick=()=>{
+      state.reminders.splice(index,0,rule);
+      removedRule=null; saveRule(); renderReminders(body); $("#edit-"+rule.id)?.focus();
+    };
+  }
+  if ($("#undo-add")) $("#undo-add").onclick=()=>{
+    state.reminders = state.reminders.filter(r=>r.id!==addedRule);
+    addedRule=null; saveRule(); renderReminders(body); $("#add-rule").focus();
+  };
   body.insertAdjacentHTML("beforeend",`<div class="delivery"></div><button id="add-rule" class="filled" aria-label="${t("Add reminder")}" data-tip="${t("Add reminder")}">${icon("add")}</button>`);
   body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{
     editingRule = b.dataset.edit;
@@ -1588,11 +1803,13 @@ function renderReminders(body) {
     const rule = state.reminders.find(r=>r.id===b.dataset.toggle);
     rule.enabled = !rule.enabled;
     b.setAttribute("aria-checked",rule.enabled);
-    saveRule();
+    ruleChanged(rule);
+    if (!addedRule) $("#undo-add")?.remove();
     deliveryStatus();
   });
   $("#add-rule").onclick=()=>{
     const rule = newReminder();
+    addedRule=rule.id;
     state.reminders.push(rule);
     editingRule = rule.id;
     saveRule();
@@ -1620,9 +1837,11 @@ function renderReminderEditor(body) {
   if (!rule) return back();
   $("#sheet header").insertAdjacentHTML("beforeend",`<button id="remove-reminder">${t("Remove")}</button>`);
   $("#remove-reminder").onclick = () => {
-    state.reminders.splice(state.reminders.indexOf(rule),1);
+    removedRule={index:state.reminders.indexOf(rule),rule};
+    if (addedRule===rule.id) addedRule=null;
+    state.reminders.splice(removedRule.index,1);
     saveRule();
-    stack.at(-1).focus = "#add-rule";
+    stack.at(-1).focus = "#undo-remove";
     back();
   };
   const fields = [["days",999,"Days"],["hour",23,"Hours"],["minute",59,"Minutes"]];
@@ -1640,7 +1859,7 @@ function renderReminderEditor(body) {
       wheel.children[n].classList.add("selected");
       wheel.setAttribute("aria-valuenow",n);
       if (scroll) wheel.scrollTop = n*48;
-      if (rule[key] !== n) { rule[key] = n; saveRule(); }
+      if (rule[key] !== n) { rule[key] = n; ruleChanged(rule); }
     }
     sync(rule[key]);
     wheel.onscroll = ()=>sync(Math.round(wheel.scrollTop/48),false);
@@ -1657,7 +1876,7 @@ function renderReminderEditor(body) {
       return notify(t("Keep at least one weekday.","Behåll minst en veckodag."));
     rule.weekdays = active ? rule.weekdays.filter(x=>x!==n) : [...rule.weekdays,n].sort();
     b.setAttribute("aria-pressed",!active);
-    saveRule();
+    ruleChanged(rule);
   });
 }
 async function checkReminders() {
@@ -1698,17 +1917,17 @@ function renderHistory() {
     (record?.registered ? " · "+record.registered+" "+t("registered",record.registered===1?"registrerat":"registrerade") : "");
   function stat(label, value) {return `<div class="stat">${value}<small>${t(label)}</small></div>`;}
   panel.innerHTML = `<div>
-    <div class="period"><button id="week" aria-pressed="${count===7}">${t("Week")}</button><button id="month" aria-pressed="${count===30}">${t("Month")}</button></div>
     <div class="row period-nav">${iconButton("back","Previous period",'id="previous"')}
       <span>${formatDate(dates[0])} – ${formatDate(end)}</span>
-      ${selected===now?"":`<button id="today">${t("Today")}</button>`}
+      <button id="today" ${selected===now?"disabled":""}>${t("Today")}</button>
       ${iconButton("next","Next period",'id="next" '+(end===now?"disabled":""))}</div>
     <div class="card">
       <div class="row"><strong>${lengthText(total)}</strong><small>Δ ${delta===null?"—":(delta>0?"+":"")+delta+"%"}</small></div>
       <small>${t(`vs previous ${count} days`,`jämfört med föregående ${count} dagar`)}</small>
       <div id="chart" role="slider" tabindex="0" aria-label="${t("Daily meditation","Daglig meditation")}" aria-valuemin="0" aria-valuemax="${count-1}" aria-valuenow="${index}" aria-valuetext="${formatDate(selected,true)}, ${detail}">
-        ${values.map((v,i)=>`<span class="${i===index?"chosen ":""}${v===null?"absent":""}" style="height:${v?Math.max(3,95*v/scale):2}%"></span>`).join("")}
+        ${values.map((v,i)=>`<span class="${i===index?"chosen ":""}${v===null?"absent":v===0?"zero":""}" style="height:${v?Math.max(3,95*v/scale):2}%"></span>`).join("")}
       </div>
+      <div class="axis">${dates.map((d,i)=>`<span data-index="${i}" class="${index===i ? "chosen":""}">${count===7 || i%5===0 || i===count-1 ? +d.slice(-2) : ""}</span>`).join("")}</div>
       <div class="detail">${formatDate(selected,true)} · ${detail}</div>
     </div>
   </div>
@@ -1720,21 +1939,34 @@ function renderHistory() {
     <div class="row">${stat("Longest streak",dayCount(longest))}${stat("Sessions",completed)}</div>
     ${stat("Time in app",lengthText(seconds))}
     ${registering?`<form id="outside"><input type="date" id="outside-day" aria-label="${t("Register meditation")}" value="${draft||selected}" required max="${now}"><div class="row">
-      <button type="button" id="cancel">${t("Cancel")}</button><button>${t("Confirm")}</button></div></form>`
+      <button type="button" id="cancel">${t("Cancel")}</button><button type="button" id="remove-day">${t("Remove 1")}</button><button id="confirm-day">${t("Confirm")}</button></div></form>`
       :`<button class="text-action" id="register">${t("Register meditation")}</button>`}
-    ${state.undoDay?`<div class="undo"><span>${formatDate(state.undoDay,true)} · ${t("registered")}</span><button id="undo-day">${t("Undo")}</button></div>`:""}
+    ${state.undoDay && !registering ?`<div class="undo registration"><span>${formatDate(state.undoDay,true)} · ${t(state.undoRemoved ? "Removed" : "registered",state.undoRemoved ? "Borttaget" : "registrerat")}</span><button id="undo-day">${t("Undo")}</button></div>`:""}
   </div>`;
   panel.scrollTop = scroll;
   if (focus) document.getElementById(focus)?.focus({preventScroll:true});
+  $("#week").setAttribute("aria-pressed",count===7);
+  $("#month").setAttribute("aria-pressed",count===30);
   $("#week").onclick=()=>{count=7;renderHistory();};
   $("#month").onclick=()=>{count=30;renderHistory();};
   $("#previous").onclick=()=>{selected=offset(end,-count);renderHistory();};
   $("#next").onclick=()=>{selected=offset(end,count);renderHistory();};
   if ($("#today")) $("#today").onclick=()=>{selected=now;renderHistory();};
-  $("#chart").onclick=e=>{
+  const pickDate = clientX => {
     const rect = $("#chart").getBoundingClientRect();
-    selected = dates[Math.min(count-1,Math.max(0,Math.floor(count*(e.clientX-rect.left)/rect.width)))];
-    renderHistory();
+    const date=dates[Math.min(count-1,Math.max(0,Math.floor(count*(clientX-rect.left)/rect.width)))];
+    if (date!==selected) { selected=date; renderHistory(); }
+  };
+  $("#chart").onpointerdown = e=>{
+    panel.setPointerCapture(e.pointerId);
+    panel.onpointermove=move=>pickDate(move.clientX);
+    panel.onlostpointercapture=()=>{panel.onpointermove=null;};
+    pickDate(e.clientX);
+  };
+  $(".axis").onclick = e=>{
+    if (e.target.textContent && e.target.dataset.index) {
+      selected=dates[+e.target.dataset.index]; renderHistory();
+    } else pickDate(e.clientX);
   };
   $("#chart").onkeydown=e=>{
     const n = {ArrowLeft:index-1,ArrowRight:index+1,ArrowDown:index-1,ArrowUp:index+1,Home:0,End:count-1}[e.key];
@@ -1746,21 +1978,45 @@ function renderHistory() {
   }
   if (registering) {
     $("#cancel").onclick=()=>{registering=false;renderHistory();$("#register").focus();};
-    $("#outside").onsubmit=e=>{
-      e.preventDefault();
-      selected=$("#outside-day").value;
-      register(state,selected);
-      registering=false;
-      save();
-      renderHistory();
-      $("#undo-day").focus();
+    const date = $("#outside-day");
+    date.oninput=()=>{
+      const record = state.days[date.value];
+      $("#remove-day").hidden=!record?.registered;
+      $("#confirm-day").textContent=t(sessions(record)?"Add another":"Confirm");
     };
+    date.oninput();
+    function changeRegistration(remove) {
+      if (!date.reportValidity()) return;
+      selected=date.value;
+      if (remove) removeRegistration(state,selected); else register(state,selected);
+      registering=false;
+      save(); renderHistory(); $("#undo-day")?.focus({preventScroll:true});
+      expireUndo();
+    }
+    $("#remove-day").onclick=()=>changeRegistration(true);
+    $("#outside").onsubmit=e=>{e.preventDefault();changeRegistration(false);};
   } else $("#register").onclick=()=>{registering=true;renderHistory();$("#outside-day").focus();};
   if ($("#undo-day")) $("#undo-day").onclick=()=>{undo(state);save();renderHistory();$("#register")?.focus();};
 }
+let undoTimer;
+function expireUndo() {
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(()=>{
+    if (!state.undoDay) return;
+    delete state.undoDay;
+    delete state.undoRemoved;
+    save();
+    if (historyVisible && !registering) {
+      const focused=document.activeElement?.id==="undo-day";
+      $(".registration")?.remove();
+      if (focused) $("#register")?.focus({preventScroll:true});
+    }
+  },6500);
+}
+if (state.undoDay) expireUndo();
 $("#history-info").onclick=()=>openSheet("history-info");
-$("#history-tab").onclick=()=>{historyVisible=true;render();};
-$("#meditate-tab").onclick=()=>{historyVisible=false;render();};
+$("#history-tab").onclick=()=>{state.historyVisible=historyVisible=true;save();render();};
+$("#meditate-tab").onclick=()=>{state.historyVisible=historyVisible=false;save();render();};
 setInterval(()=>{
   if (journalDay !== today()) {
     if (selected === journalDay) selected = today();
@@ -1777,7 +2033,7 @@ function offlineLabel() {
   if (!b) return;
   b.textContent = offlineTask ? t("Cancel","Avbryt")+" · "+downloaded+"/"+fileCount
     : fileCount && downloaded === fileCount ? t("Audio saved · Check again","Ljud sparat · Kontrollera igen")
-    : t("Download audio for offline use · 250 MB","Hämta ljud för offlinebruk · 250 MB");
+    : t("Download audio for offline use · 276 MB","Hämta ljud för offlinebruk · 276 MB");
 }
 async function cacheAudio() {
   if (offlineTask) {offlineTask.abort();return;}

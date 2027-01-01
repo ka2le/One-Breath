@@ -90,12 +90,14 @@ for (const [id, key, links] of [
   ["vision", "vision", [[1,2], [7,8]]],
   ["sound", "sound", [[2,3], [4,6], [7,9]]],
   ["together", "together", [[3,8]]],
+  ["one-at-a-time", "one_at_a_time", [[5,7]]],
 ]) {
   const a = routes[key + "_a"], b = routes[key + "_b"];
   const total = RATE * (id === "body-scan-glen-a" ? 840 : 600);
   const mean = Math.floor([...a, ...b].reduce((n, s) => n + s.fixed, 0) / 2);
   const step = (a.length - 1) * RATE;
-  studio.set(id, { a, b, links, total, mean, step, nominal: Math.round((total - mean) / step) });
+  const last = a.at(-1), tail = last.fixed - last.spans.at(-1).start - last.spans.at(-1).frames;
+  studio.set(id, { a, b, links, total, mean: mean-tail, step, nominal: Math.round((total - mean) / step) });
 }
 export const isStudio = id => studio.has(id);
 function silenceFor({total, step, nominal}, fixed, seconds) {
@@ -103,7 +105,33 @@ function silenceFor({total, step, nominal}, fixed, seconds) {
     ? Math.floor((total - fixed) * seconds / nominal)
     : total - fixed + step * (seconds - nominal);
 }
-function studioPlan({guided, pause}, random, choices) {
+// Keep old checkpoints intact. A new plan has a resolved take, the original
+// script positions to skip and a closing ending precisely at the final sample.
+const optional = {
+  breath: [4,5,6,7], body: [4,5,6,7,10,12,15,16,21,23,24,26],
+  vision: [3,5,6,9], sound: [4,6,7,8], together: [2,6,9], "one-at-a-time": [2,3,6,8],
+};
+export function guidance(c) {
+  const full = studio.get(c.guided)?.a.length ?? catalog[c.guided]?.sections.length ?? 0;
+  const positions = c.guided === "body-scan" ? [] : optional[meditationType(c)] || [];
+  return {full, min:full-positions.length, count:c.sections ?? full, positions};
+}
+function closing(id, last, short) {
+  let spans = last.spans;
+  if (short) {
+    const eyes = id==="sound" ? routes.sound_a.at(-1).spans[1] :
+      ["vision","together","one-at-a-time"].includes(id) ? routes.vision_a.at(-1).spans[1] : null;
+    const breath = routes.breath_a.at(-1).spans;
+    let start = 0;
+    spans = [eyes,breath[0],breath.at(-1)].filter(Boolean).map(part => {
+      const phrase = {...part,start};
+      start += part.frames + RATE;
+      return phrase;
+    });
+  }
+  return {...last,spans,fixed:spans.at(-1).start+spans.at(-1).frames};
+}
+function studioPlan({guided, pause}, random, choices, omit = null) {
   const data = studio.get(guided);
   if (choices == null) {
     const picks = data.a.map(() => random() < 0.5 ? "a" : "b");
@@ -113,10 +141,13 @@ function studioPlan({guided, pause}, random, choices) {
   if (typeof choices !== "string" || choices.length !== data.a.length || /[^ab]/.test(choices)
       || data.links.some(([i,j]) => new Set(choices.slice(i-1, j)).size !== 1))
     throw Error("Invalid guided checkpoint.");
-  const sections = [...choices].map((pick, i) => data[pick][i]);
+  const sections = [...choices].map((pick, i) => {
+    const section = data[pick][i];
+    return omit && i === choices.length-1 ? closing(guided,section,omit.length > 0) : section;
+  }).filter((_,i)=>!omit?.includes(i+1));
   const fixed = sections.reduce((n, s) => n + s.fixed, 0);
   const weight = sections.reduce((n, s) => n + s.quiet, 0);
-  const silence = silenceFor(data, fixed, pause);
+  const silence = omit?.length ? pause * RATE * (sections.length-1) : silenceFor(data, fixed, pause);
   const spans = [];
   let cursor = 0, accumulated = 0;
   for (const s of sections) {
@@ -128,13 +159,48 @@ function studioPlan({guided, pause}, random, choices) {
   }
   return {version: 3, recording: guided, choices, spans, frames: fixed + silence};
 }
-export function plan(config, random = Math.random, chosen = null) {
-  // Existing Glen checkpoints carry a v2 array of section choices.
-  if (isStudio(config.guided) && !Array.isArray(chosen))
-    return studioPlan(config, random, chosen);
-  return legacyPlan(config, random, chosen);
+function shuffled(values, random) {
+  const copy = [...values];
+  for (let i=copy.length-1;i>0;i--) {
+    const j = Math.floor(random()*(i+1));
+    [copy[i],copy[j]] = [copy[j],copy[i]];
+  }
+  return copy;
 }
-export function legacyPlan(config, random = Math.random, chosen = null) {
+export function plan(config, random = Math.random, chosen = null) {
+  if (!config.guided) return null;
+  if (typeof chosen === "string") return studioPlan(config,random,chosen);
+  if (Array.isArray(chosen) || config.guided === "body-scan") return legacyPlan(config,random,chosen);
+  const {min, full, count, positions} = guidance(config);
+  if (!Number.isInteger(count) || count < min || count > full) throw Error("Invalid guidance level.");
+  const resolve = isStudio(config.guided) ? studioPlan : legacyPlan;
+  const route = chosen ? chosen.route : resolve(config,random).choices;
+  const omitted = chosen ? chosen.omitted :
+    shuffled(positions,random).slice(0,full-count).sort((a,b)=>a-b);
+  if (!route || !Array.isArray(omitted) || omitted.length !== full-count ||
+      new Set(omitted).size !== omitted.length || omitted.some(i=>!positions.includes(i)))
+    throw Error("Invalid guided checkpoint.");
+  const timeline = resolve(config,random,route,omitted);
+  return {...timeline, version:4, choices:{route,omitted}};
+}
+
+// A single upcoming mix survives slider edits, shortcuts and export. Consume
+// only at a fresh Play. Running and restored sessions have their own plan.
+export function makePreview(seed = Math.floor(Math.random()*4294967296)) {
+  const cache = new Map();
+  return c => {
+    if (!c.guided) return null;
+    const key = [c.guided, c.pause, c.sections].join("/");
+    if (!cache.has(key)) {
+      let x = seed;
+      const random = () => ((x = (Math.imul(x,1664525) + 1013904223) >>> 0) / 4294967296);
+      if (cache.size >= 100) cache.clear();
+      cache.set(key,plan(c,random));
+    }
+    return cache.get(key);
+  };
+}
+export function legacyPlan(config, random = Math.random, chosen = null, omit = null) {
   const cat = catalog[config.guided];
   if (!cat) return null;
   let choices =
@@ -144,17 +210,26 @@ export function legacyPlan(config, random = Math.random, chosen = null) {
       opening: config.guided === "guided-meditation" ? Math.floor(random() * s.openings.length) : 0,
     }));
   if (!chosen && config.guided === "guided-meditation") {
-    let middle = choices.slice(1, 7);
-    for (let i = middle.length - 1; i > 0; i--) {
-      let j = Math.floor(random() * (i + 1));
-      [middle[i], middle[j]] = [middle[j], middle[i]];
-    }
-    choices = [choices[0], ...middle, ...choices.slice(7)];
+    choices = [choices[0], ...shuffled(choices.slice(1,7), random), ...choices.slice(7)];
   }
+  if (!Array.isArray(choices) || choices.length !== cat.sections.length ||
+      new Set(choices.map(c=>c.id)).size !== choices.length ||
+      choices.some(({id,opening},i) => {
+        const s = cat.sections.find(s => s.id === id);
+        return !s || !Number.isInteger(opening) || !s.openings[opening] ||
+          ((config.guided !== "guided-meditation" || !i || i>6) && id !== cat.sections[i].id);
+      })) throw Error("Invalid guided route.");
   let cursor = 0;
   const spans = [];
-  choices.forEach((c, i) => {
-    const s = cat.sections.find((s) => s.id === c.id);
+  const retained = choices.filter(c => !omit?.includes(1+cat.sections.findIndex(s=>s.id===c.id)));
+  retained.forEach((c, i) => {
+    let s = cat.sections.find((s) => s.id === c.id);
+    if (omit && i===retained.length-1) {
+      const over = "finish-expanded--over";
+      s = omit.length ? {...s, shared:[over], pauses:[RATE],tail:0} :
+        {...s,shared:[...s.shared.filter(clip=>clip!==over),over],tail:0};
+      if (omit.length) c = {...c,opening:0};
+    }
     [s.openings[c.opening], ...s.shared].forEach((clip, j) => {
       spans.push({
         clip: `${cat.folder}/${clip}`,
@@ -164,7 +239,7 @@ export function legacyPlan(config, random = Math.random, chosen = null) {
       cursor += cat.frames[clip] + (s.pauses[j] || 0);
     });
     cursor += s.tail;
-    if (i < choices.length - 1) cursor += config.pause * RATE;
+    if (i < retained.length - 1) cursor += config.pause * RATE;
   });
   return {
     version: 2,
@@ -174,14 +249,15 @@ export function legacyPlan(config, random = Math.random, chosen = null) {
     frames: cursor,
   };
 }
-export function pauseForMinutes(id, minutes) {
+export function pauseForMinutes(id, minutes, preview) {
   if (isStudio(id)) {
-    const {total, nominal, step, mean} = studio.get(id), frames = minutes * 60 * RATE;
+    const {total, nominal, step, mean: avg} = studio.get(id), frames = minutes * 60 * RATE;
+    const mean = preview?.({guided:id,pause:0})?.frames ?? avg;
     const value = frames < total ? (frames - mean) * nominal / (total - mean)
       : nominal + (frames - total) / step;
     return Math.max(0, Math.min(300, Math.round(value)));
   }
-  const min = legacyPlan({ guided: id, pause: 0 }, () => 0).frames;
+  const min = plan({ guided: id, pause: 0 }, () => 0).frames;
   return Math.max(
     0,
     Math.min(
@@ -207,11 +283,12 @@ export const guidedDefault = (id) => ({
 });
 export function duration(c) {
   if (!c.guided) return c.minutes * 60;
+  if (c.sections != null) return plan(c,()=>0).frames / RATE;
   const data = studio.get(c.guided);
   if (data) return (data.mean + silenceFor(data, data.mean, c.pause)) / RATE;
-  return legacyPlan(c, () => 0).frames / RATE;
+  return plan(c, () => 0).frames / RATE;
 }
-const additions = {vision: "Vision", sound: "Sound", together: "Together"};
+const additions = {vision: "Vision", sound: "Sound", together: "Split attention", "one-at-a-time":"One at a Time"};
 function addStudioPresets(state) {
   if (!state.studioPresets) {
     for (const [id, name] of Object.entries(additions)) {
@@ -219,6 +296,12 @@ function addStudioPresets(state) {
         state.presets.push({id, name, config: guidedDefault(id)});
     }
     state.studioPresets = true;
+  }
+  if (!state.oneAtATime) {
+    const id = "one-at-a-time";
+    if (!state.presets.some(p=>p.id===id))
+      state.presets.push({id, name:additions[id], config:guidedDefault(id)});
+    state.oneAtATime = true;
   }
   return state;
 }
@@ -301,6 +384,12 @@ function recording(type, narrator) {
 export function withVoice(c, value) {
   if (voice(c) === value || !["body", "breath"].includes(meditationType(c))) return c;
   const id = recording(meditationType(c), value);
+  const level = guidance(c);
+  if (c.sections != null && level.count < level.full) {
+    const value={...guidedDefault(id),sections:level.count,pause:0};
+    value.pause=Math.max(0,Math.min(300,Math.round((duration(c)-duration(value))/(level.count-1))));
+    return value;
+  }
   return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60) };
 }
 export function withType(c, type) {
@@ -312,11 +401,24 @@ export function withType(c, type) {
   const id = recording(type, voice(c));
   return { ...guidedDefault(id), pause: pauseForMinutes(id, duration(c) / 60) };
 }
-// Current working configurations and explicit saved baselines are independent.
+// A snapshot can only be renamed or deleted. Keep each distinct older
+// working copy alongside its saved version, including the selected draft.
 export function migratePresets(state) {
   addStudioPresets(state);
-  for (const p of state.presets) p.current ??= clone(p.config);
-  const selected = state.presets.find(p => p.id === state.editing);
-  if (selected) selected.current = clone(state.config);
+  if (state.snapshots) return state;
+  const suffix = state.language === "sv" ? " (ändrad)" : " (edited)";
+  const drafts = [];
+  for (const p of state.presets) {
+    if (p.id === "together" && p.name === "Together") p.name = additions.together;
+    const current = p.id === state.editing ? state.config : p.current;
+    if (current && JSON.stringify(current) !== JSON.stringify(p.config)) {
+      const id = crypto.randomUUID();
+      drafts.push({id, name:p.name.slice(0,80-suffix.length)+suffix, config:clone(current)});
+      if (state.editing === p.id) state.editing = id;
+    }
+    delete p.current;
+  }
+  state.presets.push(...drafts);
+  state.snapshots = true;
   return state;
 }

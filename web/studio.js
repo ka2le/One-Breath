@@ -2436,5 +2436,349 @@ export const routes = {
         }
       ]
     }
+  ],
+  "one_at_a_time_a": [
+    {
+      "label": "O01",
+      "quiet": 2003216,
+      "fixed": 784520,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O01-1",
+          "start": 0,
+          "frames": 221184
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O01-2",
+          "start": 309384,
+          "frames": 475136
+        }
+      ]
+    },
+    {
+      "label": "O02",
+      "quiet": 2003216,
+      "fixed": 721032,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O02-1",
+          "start": 0,
+          "frames": 147456
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O02-2",
+          "start": 235656,
+          "frames": 485376
+        }
+      ]
+    },
+    {
+      "label": "O03",
+      "quiet": 2003216,
+      "fixed": 819472,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O03-1",
+          "start": 0,
+          "frames": 446464
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O03-2",
+          "start": 622864,
+          "frames": 196608
+        }
+      ]
+    },
+    {
+      "label": "O04",
+      "quiet": 2003216,
+      "fixed": 769228,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O04-1",
+          "start": 0,
+          "frames": 219136
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O04-2",
+          "start": 351436,
+          "frames": 417792
+        }
+      ]
+    },
+    {
+      "label": "O05",
+      "quiet": 2003216,
+      "fixed": 904396,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O05-1",
+          "start": 0,
+          "frames": 286720
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O05-2",
+          "start": 419020,
+          "frames": 485376
+        }
+      ]
+    },
+    {
+      "label": "O06",
+      "quiet": 2003216,
+      "fixed": 894156,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O06-1",
+          "start": 0,
+          "frames": 256000
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O06-2",
+          "start": 388300,
+          "frames": 505856
+        }
+      ]
+    },
+    {
+      "label": "O07",
+      "quiet": 2003216,
+      "fixed": 653584,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O07-1",
+          "start": 0,
+          "frames": 311296
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O07-2",
+          "start": 487696,
+          "frames": 165888
+        }
+      ]
+    },
+    {
+      "label": "O08",
+      "quiet": 2003216,
+      "fixed": 749704,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O08-1",
+          "start": 0,
+          "frames": 172032
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O08-2",
+          "start": 260232,
+          "frames": 489472
+        }
+      ]
+    },
+    {
+      "label": "O09",
+      "quiet": 2003216,
+      "fixed": 880776,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O09-1",
+          "start": 0,
+          "frames": 401408
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O09-2",
+          "start": 489608,
+          "frames": 391168
+        }
+      ]
+    },
+    {
+      "label": "O10",
+      "quiet": 0,
+      "fixed": 1254188,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-a-O10-1",
+          "start": 0,
+          "frames": 294912
+        },
+        {
+          "clip": "studio/one-at-a-time-a-O10-2",
+          "start": 427212,
+          "frames": 464896
+        }
+      ]
+    }
+  ],
+  "one_at_a_time_b": [
+    {
+      "label": "O01",
+      "quiet": 2043266,
+      "fixed": 745608,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O01-1",
+          "start": 0,
+          "frames": 223232
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O01-2",
+          "start": 311432,
+          "frames": 434176
+        }
+      ]
+    },
+    {
+      "label": "O02",
+      "quiet": 2043266,
+      "fixed": 749704,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O02-1",
+          "start": 0,
+          "frames": 186368
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O02-2",
+          "start": 274568,
+          "frames": 475136
+        }
+      ]
+    },
+    {
+      "label": "O03",
+      "quiet": 2043265,
+      "fixed": 764176,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O03-1",
+          "start": 0,
+          "frames": 428032
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O03-2",
+          "start": 604432,
+          "frames": 159744
+        }
+      ]
+    },
+    {
+      "label": "O04",
+      "quiet": 2043266,
+      "fixed": 732364,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O04-1",
+          "start": 0,
+          "frames": 196608
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O04-2",
+          "start": 328908,
+          "frames": 403456
+        }
+      ]
+    },
+    {
+      "label": "O05",
+      "quiet": 2043266,
+      "fixed": 840908,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O05-1",
+          "start": 0,
+          "frames": 231424
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O05-2",
+          "start": 363724,
+          "frames": 477184
+        }
+      ]
+    },
+    {
+      "label": "O06",
+      "quiet": 2043266,
+      "fixed": 793804,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O06-1",
+          "start": 0,
+          "frames": 182272
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O06-2",
+          "start": 314572,
+          "frames": 479232
+        }
+      ]
+    },
+    {
+      "label": "O07",
+      "quiet": 2043265,
+      "fixed": 571664,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O07-1",
+          "start": 0,
+          "frames": 286720
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O07-2",
+          "start": 463120,
+          "frames": 108544
+        }
+      ]
+    },
+    {
+      "label": "O08",
+      "quiet": 2043266,
+      "fixed": 874632,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O08-1",
+          "start": 0,
+          "frames": 169984
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O08-2",
+          "start": 258184,
+          "frames": 616448
+        }
+      ]
+    },
+    {
+      "label": "O09",
+      "quiet": 2043266,
+      "fixed": 786568,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O09-1",
+          "start": 0,
+          "frames": 284672
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O09-2",
+          "start": 372872,
+          "frames": 413696
+        }
+      ]
+    },
+    {
+      "label": "O10",
+      "quiet": 0,
+      "fixed": 1211180,
+      "spans": [
+        {
+          "clip": "studio/one-at-a-time-b-O10-1",
+          "start": 0,
+          "frames": 280576
+        },
+        {
+          "clip": "studio/one-at-a-time-b-O10-2",
+          "start": 412876,
+          "frames": 436224
+        }
+      ]
+    }
   ]
 };

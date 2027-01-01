@@ -1,3 +1,9 @@
+# Browser verification · 1 January 2027
+
+Compared the browser companion with the Android 0.3.4 source. Matched six practices, optional passages, linked variants, shortened endings, snapshot migration, clock controls, WAV downloads, history corrections and reminder recovery.
+
+The 16 Node tests cover 484 asset hashes, every supported section count, earlier audio plans, cue queues, registration and compatibility. Local Chromium checks covered a shortened One at a Time practice, actual media progress with output muted, paused edits and rollback, reload, named snapshots, timer and guided WAV downloads, cue removal and Undo, History and reminders. Reviewed the clock on phone, compact and landscape layouts and checked the desktop timer. No physical listening or Android service behavior was tested in the browser. App blocking and signed cross-app sharing require Android.
+
 # Browser verification · 12 December 2026
 
 Compared the 8 December public browser baseline with the 12 December Android application, including StudioPractice, StudioCatalog, GuidedPauses, PresetPicker, AppLanguage, HistoryScreen, MeditationHistoryCard and ReminderPicker. Inspected the original Meditate, ordered chime and fullscreen references and the 12 December settings, list and editor comparisons.
