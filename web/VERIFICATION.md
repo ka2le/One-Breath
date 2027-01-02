@@ -6,6 +6,8 @@ Opened `#preset=1.deep-breath.34.9-7-8` in an isolated Chromium profile and chos
 
 After the priority files, all 510 playable files saved automatically before first Play. With the local server stopped, a cold offline launch switched from Deep Breath to an unplayed Vision practice. Its WAV matched the selected phrases and both bells. Playback advanced on Vision and again after switching to Henry's Breath. Simulated Data Saver kept the download to the 25 selected recordings until Save all. Pausing the larger download survived reload and Resume completed it.
 
+A transient failure during the public download prompted bounded per-file retries. A local server returned HTTP 503 and then invalid bytes for one Body Scan file before serving the correct recording. The worker recovered on the third fetch and the offline Vision and Henry checks passed.
+
 Also checked a corrupted download and Retry, rapid switching, reconnection, offline timer playback and WAV export, two different offline Sound readings and missing shell repair. Reviewed the preset state in English and Swedish on compact portrait, landscape and desktop layouts. Output was muted. Physical-device listening, browser eviction policies and long-running background playback were not tested.
 
 # Deep Breath web verification · 2 January 2027

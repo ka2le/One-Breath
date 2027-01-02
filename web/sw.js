@@ -1,6 +1,6 @@
 // All One Breath Pages share an origin with other projects. Own only this
 // scope, the two namespaced caches and notifications carrying our tag.
-const shell = "one-breath-shell-20270102-4", audio = "one-breath-audio-v1";
+const shell = "one-breath-shell-20270102-5", audio = "one-breath-audio-v1";
 const files = ["./","index.html","style.css","app.js","audio.js","catalog.js","studio.js",
   "model.js","journal.js","language.js","grass.js","icon.svg","fonts/Roboto.ttf","audio/provenance.json"];
 const urls = new Set(files.map(path=>new URL(path,self.registration.scope).href));
@@ -33,9 +33,23 @@ async function saveClip(cache, path, hash, background) {
     const existing = await verified(saved);
     if (existing) return existing;
     if (saved) await cache.delete(url);
-    const response = await fetch(url,{cache:"reload",priority:background ? "low" : "auto"});
-    const length = await verified(response.clone());
-    if (!length) throw Error("Invalid audio: "+path);
+    // A single transient response should not strand a 510-file download.
+    // Retry just that file. Storage errors still reach the page immediately.
+    let response, length;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        response = await fetch(url,{cache:"reload",priority:background ? "low" : "auto"});
+        if (response.status !== 200) throw Error("HTTP "+response.status+" · "+path);
+        length = await verified(response.clone());
+        if (!length) throw Error("Invalid audio: "+path);
+        break;
+      } catch (error) {
+        if (attempt === 2 || !navigator.onLine) throw error;
+        const delay = Math.max(1000 * (attempt+1),Number(response?.headers.get("Retry-After"))*1000 || 0);
+        if (delay > 15000) throw error;
+        await new Promise(resolve=>setTimeout(resolve,delay));
+      }
+    }
     await cache.put(url,response);
     return length;
   })();
