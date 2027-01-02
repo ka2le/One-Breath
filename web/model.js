@@ -205,6 +205,14 @@ export function makePreview(seed = Math.floor(Math.random()*4294967296)) {
     return cache.get(key);
   };
 }
+// A reload must reveal the same reading as the clock before it closed.
+// Only a new Play consumes that reading. The session owns its resolved plan.
+export function savedPreview(state, fresh = false) {
+  if (fresh || !Number.isInteger(state.previewSeed) ||
+      state.previewSeed < 0 || state.previewSeed >= 2**32)
+    state.previewSeed = Math.floor(Math.random()*2**32);
+  return makePreview(state.previewSeed);
+}
 export function legacyPlan(config, random = Math.random, chosen = null, omit = null) {
   const cat = catalog[config.guided];
   if (!cat) return null;

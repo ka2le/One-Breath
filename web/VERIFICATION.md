@@ -1,3 +1,11 @@
+# Offline preset verification · 2 January 2027
+
+All 23 Node tests passed. The selection tests cover the upcoming reading across storage round trips, linked mixes, cue files, alternate takes, short endings and legacy checkpoints. The asset checks cover all 512 source files.
+
+Opened `#preset=1.deep-breath.34.9-7-8` in an isolated Chromium profile and chose Use preset. Before Play, the worker held 14 shell entries and exactly 25 recordings totalling 12,445,020 bytes. Closed the browser, stopped the local HTTP server and launched a new offline browser process with the same profile at the base URL. The WAV contained both bells and all 24 original phrases at their expected samples. Playback advanced. A second cold start resumed the same paused plan. Saving an incoming link kept the session intact. Pause edits, History and the shared reading survived offline navigation.
+
+Also checked a corrupted download and Retry, rapid switching, reconnection, offline timer playback and WAV export, two different offline Sound readings, missing shell repair and the optional full library download including cancellation and restart. Reviewed the preset state in English and Swedish on compact portrait, landscape and desktop layouts. Output was muted. Physical-device listening, browser eviction policies and long-running background playback were not tested.
+
 # Deep Breath web verification · 2 January 2027
 
 The revised 28-phrase reading combines seven unchanged Android clips with 21 new web recordings. The opening double inhale starts at 0:18 and runs directly into the exhale at 0:23.433. The first seven seconds of quiet and the midpoint comparison from 5:00 to 5:20 are exact digital silence. The default narration ends on the last sample at 10:00. Double cues fall outside that duration.

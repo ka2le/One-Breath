@@ -21,9 +21,10 @@
         <button
           id="presets" aria-haspopup="dialog" aria-controls="sheet"
           class="preset-anchor"
-          aria-label="Meditation presets"
+          aria-label="Meditation presets" aria-describedby="preset-offline"
           data-tip="Presets"
-        ></button>
+        ><span id="preset-name"></span><small id="preset-offline" role="status"></small></button>
+        <button id="retry-offline" hidden></button>
         <div class="period" hidden><button id="week"></button><button id="month"></button></div>
         <button id="history-info" class="icon" hidden></button>
         <button

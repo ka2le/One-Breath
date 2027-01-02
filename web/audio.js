@@ -1,4 +1,4 @@
-import { RATE, sounds, vibrations } from "./model.js";
+import { RATE, sounds, vibrations, guidance, plan } from "./model.js";
 const urls = new Map(),
   buffers = new Map();
 export function wavHeader(bytes, rate = RATE, bits = 16) {
@@ -79,6 +79,29 @@ export function silence(seconds) {
 }
 const soundFile = sound => (sound === "double" ? "completion" : sound) +
   (sound.includes("_") && sound !== "singing_bowl" ? ".flac" : ".wav");
+
+// Keep the files used by playback, cue previews and WAV export together.
+// A link fixes the reading. Ordinary presets can draw a new take on each
+// Play, so include both takes of this practice and its shortened ending.
+export function presetAudio(config, checkpoint) {
+  if (!config.guided) return sounds.map(([id]) => "audio/" + soundFile(id));
+  const files = new Set(["audio/completion.wav"]);
+  for (const {sound} of Object.values(config.cues).flat())
+    if (sound) files.add("audio/" + soundFile(sound));
+  function include(timeline) {
+    for (const {clip} of timeline.spans) files.add("audio/" + clip + ".wav");
+  }
+  if (checkpoint) include(checkpoint);
+  if (config.sharedMix) include(plan(config, Math.random, config.sharedMix));
+  else {
+    const {full,min} = guidance(config);
+    for (const take of [0,0.999]) {
+      include(plan({...config,sections:full}, () => take));
+      if (min < full) include(plan({...config,sections:min}, () => take));
+    }
+  }
+  return [...files].sort();
+}
 
 // Save the mix the clock is previewing, without advancing its cue queues.
 // Guided boundary bells are at half the sample rate of the spoken passages.

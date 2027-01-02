@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
-  plan, legacyPlan, guidance, makePreview, presetHash, readPresetHash,
+  plan, legacyPlan, guidance, makePreview, savedPreview, presetHash, readPresetHash,
   guidedDefault,
   pauseForMinutes,
   duration,
@@ -17,7 +17,7 @@ import {
   recordPractice,
   meditationType, voice, withType, withVoice, migratePresets,
 } from "../model.js";
-import { pcm, wavHeader, silence, exportAudio } from "../audio.js";
+import { pcm, wavHeader, silence, exportAudio, presetAudio } from "../audio.js";
 test("legacy all-A whole-second plans and protected closing", () => {
   for (const [id, min, gaps] of [
     ["guided-meditation", 178.804, 8],
@@ -400,6 +400,49 @@ test("guided preset links keep exact readings across seeds without personal data
     const c = readPresetHash(hash);
     assert.equal(presetHash(c,receiver(c).choices),hash);
   }
+});
+
+test("the selected reading survives storage and only a fresh Play consumes it", t => {
+  const state = initial();
+  state.config = {...guidedDefault("vision"), sections:7};
+  t.mock.method(Math,"random",()=>0.125);
+  const first = savedPreview(state)(state.config);
+  const restored = clone(state);
+  t.mock.method(Math,"random",()=>0.875);
+  assert.deepEqual(savedPreview(restored)(restored.config),first);
+  const next = savedPreview(restored,true)(restored.config);
+  assert.notDeepEqual(next.choices,first.choices);
+  assert.deepEqual(savedPreview(clone(restored))(restored.config),next);
+});
+
+test("offline selections cover timer previews, randomized plays, short endings and old checkpoints", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../audio/provenance.json", import.meta.url)));
+  const available = new Set(manifest.files.map(f=>f.path));
+  const timer = presetAudio(initial().config);
+  assert.equal(new Set(timer).size,24);
+  for (const file of timer) assert.ok(available.has(file),file);
+  const link = readPresetHash("#preset=1.deep-breath.34.9-7-8");
+  const files = presetAudio(link);
+  assert.equal(files.length,25);
+  assert.deepEqual(files,["audio/completion.wav", ...makePreview(1)(link).spans.map(s=>"audio/"+s.clip+".wav")].sort());
+  for (const id of ["deep-breath","breath-glen-a","body-scan-glen-a","guided-meditation",
+      "body-scan","body-scan-current","vision","sound","together","one-at-a-time"]) {
+    const config = guidedDefault(id);
+    const cache = new Set(presetAudio(config));
+    for (const file of cache) assert.ok(available.has(file),file);
+    assert.ok(cache.has("audio/completion.wav"));
+    const {min,full} = guidance(config);
+    for (let sections=min;sections<=full;sections++) {
+      for (let seed=0;seed<8;seed++) {
+        const next = makePreview(seed*74737)({...config,sections});
+        for (const {clip} of next.spans) assert.ok(cache.has("audio/"+clip+".wav"),clip);
+      }
+    }
+  }
+  const breath = guidedDefault("breath-glen-a");
+  const old = legacyPlan(breath,()=>0);
+  const cache = new Set(presetAudio(breath,old));
+  for (const {clip} of old.spans) assert.ok(cache.has("audio/"+clip+".wav"),clip);
 });
 
 test("invalid presets cannot select unsupported recordings, pauses, cuts or takes", () => {
