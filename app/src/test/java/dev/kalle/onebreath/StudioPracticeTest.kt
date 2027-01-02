@@ -24,7 +24,7 @@ class StudioPracticeTest {
         }
     }
 
-    @Test fun everySectionUsesBothAlternativesAndPreservesTiming() {
+    @Test fun everySectionUsesItsAvailableRecordingsAndPreservesTiming() {
         for (recording in all) {
             val config = guidedConfiguration(recording).normalized()
             assertEquals(recording.durationMs, config.durationMs)
@@ -37,8 +37,12 @@ class StudioPracticeTest {
                 assertTrue(timeline.spans.all { it.clip.startsWith("studio/") && GuidedPcm.tailFrames(it.clip) == 0 })
                 plan.substringAfterLast(';')
             }
-            assertTrue(choices.any { 'a' in it && 'b' in it })
-            for (i in choices.first().indices) assertEquals(setOf('a','b'), choices.map { it[i] }.toSet())
+            if (recording == GuidedMeditations.deepBreath) {
+                assertEquals(setOf(Studio.TWO_INHALES), choices.toSet())
+            } else {
+                assertTrue(choices.any { 'a' in it && 'b' in it })
+                for (i in choices.first().indices) assertEquals(setOf('a','b'), choices.map { it[i] }.toSet())
+            }
             for (seconds in 0..GuidedPauses.MAX_SECONDS) {
                 val plan = GuidedPlan.choose(config.copy(guidedPauseSeconds = seconds), Random(seconds))!!
                 val t = GuidedPlan.resolve(plan)
@@ -57,7 +61,7 @@ class StudioPracticeTest {
 
     @Test fun rejectInterruptedSequencesOrDamagedPlans() {
         for (id in GuidedMeditations.additions.map { it.id }) {
-            val practice = Studio[id]!!
+            val practice = if (id == "deep-breath") Studio.originalDeepBreath else Studio[id]!!
             val route = "a".repeat(practice.gaps+1)
             val plan = "studio-v1;" + id + ";" + practice.defaultSeconds + ";"
             assertTrue(GuidedPlan.validFor(plan + route, id, 600_000))

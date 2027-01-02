@@ -14,7 +14,7 @@ internal object Guidance {
     // The two variants close the eyes at different steps, so retain both T07 and T08.
     private val split = listOf(2, 6, 9)
     private val oneAtATime = listOf(2, 3, 6, 8)
-    // Keep the whole-breath introduction, chest comparison and return to normal breathing.
+    // Keep the two-inhale introduction, chest comparison and return to deep breaths.
     private val deepBreath = listOf(4, 7, 8, 9)
 
     fun optional(id: String?) = when {

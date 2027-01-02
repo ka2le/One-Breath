@@ -14,14 +14,15 @@ internal data class StudioSection(
 internal class StudioPractice(
     val recording: GuidedRecording,
     private val a: List<StudioSection>,
-    private val b: List<StudioSection>,
-    private vararg val linked: IntRange
+    private val b: List<StudioSection> = a,
+    private vararg val linked: IntRange,
+    private val singleRoute: String? = null
 ) {
     val gaps = a.lastIndex
     private val total = recording.durationMs * GuidedMix.RATE / 1000
     private val authoredFixed = (a.sumOf { it.fixed } + b.sumOf { it.fixed }) / 2
     private val averageFixed = authoredFixed - a.last().protected
-    private val shortClosing = a.last().copy(protected = 0L, parts = GuidedClosing.glenShort(recording.id))
+    private val shortClosing = a.last().copy(protected = 0L, parts = GuidedClosing.glenShort(recording.id, a.last().parts))
     private val step = gaps * GuidedMix.RATE.toLong()
     // Keep existing presets at their authored duration by returning the tail to the practice gaps.
     val defaultSeconds = ((total - authoredFixed).toDouble() / step).roundToInt()
@@ -49,6 +50,7 @@ internal class StudioPractice(
     fun choose(seconds: Int, random: Random) = "studio-v2;${recording.id};$seconds;${variants(random)}"
 
     fun variants(random: Random): String {
+        if (singleRoute != null) return singleRoute
         val choices = CharArray(a.size) { if (random.nextBoolean()) 'a' else 'b' }
         for (range in linked) for (n in range) choices[n-1] = choices[range.first-1]
         return choices.concatToString()
@@ -57,10 +59,18 @@ internal class StudioPractice(
     fun resolve(seconds: Int, choices: String, omitted: Set<Int> = emptySet(),
                 originalClosing: Boolean = false): GuidedTimeline {
         require(Guidance.optional(recording.id).containsAll(omitted))
-        require(seconds in 0..GuidedPauses.MAX_SECONDS && choices.length == a.size)
-        require(linked.all { range -> range.all { choices[it-1] == choices[range.first-1] } })
-        val selected = choices.mapIndexed { i, c ->
-            val section = when (c) { 'a' -> a[i]; 'b' -> b[i]; else -> error("Invalid studio variant") }
+        require(seconds in 0..GuidedPauses.MAX_SECONDS)
+        val sections = if (singleRoute != null) {
+            require(choices == singleRoute)
+            a
+        } else {
+            require(choices.length == a.size)
+            require(linked.all { range -> range.all { choices[it-1] == choices[range.first-1] } })
+            choices.mapIndexed { i, c ->
+                when (c) { 'a' -> a[i]; 'b' -> b[i]; else -> error("Invalid studio variant") }
+            }
+        }
+        val selected = sections.mapIndexed { i, section ->
             when {
                 originalClosing || i != a.lastIndex -> section
                 omitted.isNotEmpty() -> shortClosing
@@ -87,6 +97,9 @@ internal class StudioPractice(
 }
 
 internal object Studio {
+    // Distinct route identity also separates the cached WAV from a paused 0.3.5 session.
+    const val TWO_INHALES = "two-inhales-v1"
+    val originalDeepBreath = StudioPractice(GuidedMeditations.deepBreath, DeepBreathCatalog.a, DeepBreathCatalog.b, 5..6)
     private val practices = with(StudioCatalog) {
         listOf(
             StudioPractice(GuidedMeditations.glenBreath, breath_a, breath_b),
@@ -98,9 +111,10 @@ internal object Studio {
             StudioPractice(GuidedMeditations.together, together_a, together_b, 3..8),
             // A's gap/outline and B's line must keep their matching visual follow-up.
             StudioPractice(GuidedMeditations.oneAtATime, OneAtATimeCatalog.a, OneAtATimeCatalog.b, 5..7),
-            // Keep the deliberately directed breath paired with its natural comparison.
-            StudioPractice(GuidedMeditations.deepBreath, DeepBreathCatalog.a, DeepBreathCatalog.b, 5..6)
+            StudioPractice(GuidedMeditations.deepBreath, DeepBreathWeb.sections, singleRoute = TWO_INHALES)
         ).associateBy { it.recording.id }
     }
     operator fun get(id: String?) = practices[id]
+    fun forPlan(id: String, route: String) =
+        if (id == GuidedMeditations.deepBreath.id && route != TWO_INHALES) originalDeepBreath else practices[id]
 }

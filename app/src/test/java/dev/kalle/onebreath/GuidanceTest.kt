@@ -14,7 +14,7 @@ class GuidanceTest {
             "sound" -> sound_a to sound_b
             "together" -> together_a to together_b
             "one-at-a-time" -> OneAtATimeCatalog.a to OneAtATimeCatalog.b
-            "deep-breath" -> DeepBreathCatalog.a to DeepBreathCatalog.b
+            "deep-breath" -> return@with DeepBreathWeb.sections
             else -> error(id)
         }
         variants.mapIndexed { i, c -> if (c == 'a') a[i] else b[i] }
@@ -51,7 +51,7 @@ class GuidanceTest {
                 val fullClose = when (id) { "one-at-a-time" -> 2; "deep-breath" -> 3; else -> 5 }
                 val originalPractice = original.spans.dropLast(fullClose)
                 val shortClose = if (id == "deep-breath") {
-                    (1..3).map { "studio/deep-breath-a-D11-$it" }
+                    DeepBreathWeb.sections.last().parts.map { it.clip }
                 } else if (Studio[id] == null) {
                     val folder = if (id == "body-scan") "body-scan" else "breath"
                     listOf("$folder/finish-expanded--opening-a", "$folder/finish-expanded--over")

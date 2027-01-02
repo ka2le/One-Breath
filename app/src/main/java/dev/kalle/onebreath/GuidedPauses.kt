@@ -53,6 +53,10 @@ object GuidedPauses {
     }
     fun forMinutes(id: String, minutes: Int): Int = forDurationMs(id, minutes*60_000L)
     fun defaultSeconds(id: String) = forMinutes(id,if(GuidedMeditations.isBodyScan(id)) 14 else 10)
+    // Only the original full 10-minute setting changes. Custom pauses and cuts retain their values.
+    internal fun revisedDeepBreathPause(id: String?, seconds: Int, sections: Int) =
+        if (id == GuidedMeditations.deepBreath.id && Guidance.normalize(id, sections) == Guidance.full(id) &&
+            seconds == Studio.originalDeepBreath.defaultSeconds) defaultSeconds(id) else seconds
     // Preserve edited total durations; upgrade the old standard Body Scan to its more spacious default.
     fun migrateSeconds(id: String?, seconds: Int): Int = if(id!=GuidedMeditations.bodyScan.id) normalize(id,seconds)
         else if(seconds==26) defaultSeconds(id) else legacySeconds(id,11_000L*seconds+309_580L-600_000L)
@@ -140,7 +144,7 @@ internal object GuidedPlan {
                 require(GuidedMeditations.isBreath(id) && count in 5..8)
                 listOf(6, 7, 4, 5).drop(count - 5).toSet()
             }
-            Studio[id]?.let { return it.resolve(pause.toInt(), variants, omitted, originalClosing = version != CUT) }
+            Studio.forPlan(id, variants)?.let { return it.resolve(pause.toInt(), variants, omitted, originalClosing = version != CUT) }
             val choices = if (id == GuidedMeditations.first.id) GuidedMix.decode(variants) else {
                 require(id == GuidedMeditations.bodyScan.id && variants == "ordered")
                 BodyScanCatalog.sections.map { MixChoice(it.id, 0) }
@@ -152,7 +156,7 @@ internal object GuidedPlan {
         val fields=plan.split(';')
         if(fields[0] == "studio-v1" || fields[0] == "studio-v2") {
             require(fields.size == 4)
-            return requireNotNull(Studio[fields[1]]).resolve(fields[2].toInt(), fields[3],
+            return requireNotNull(Studio.forPlan(fields[1], fields[3])).resolve(fields[2].toInt(), fields[3],
                 originalClosing = fields[0] == "studio-v1")
         }
         if(fields.firstOrNull()=="guided-space-v1") return legacy(fields)

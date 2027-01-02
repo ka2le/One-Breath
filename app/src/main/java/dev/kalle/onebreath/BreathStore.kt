@@ -151,10 +151,13 @@ class BreathStore(private val context: Context) {
     private val freshTimer = !preferences.contains("minutes") && !preferences.contains("queue:start") && !preferences.contains("sound:start")
     private val _guidedAudioId = MutableStateFlow(GuidedMeditations.find(preferences.getString("guided_audio", null))?.id)
     val guidedAudioId = _guidedAudioId.asStateFlow()
+    private val upgradeDeepBreath = !preferences.getBoolean("deep_breath_timing_v2", false)
     private val _guidedPauseSeconds = MutableStateFlow(if(preferences.contains("guided_pause_seconds"))
         preferences.getInt("guided_pause_seconds",0).let { seconds ->
-            if(preferences.getBoolean("body_scan_pacing_v2",false)) GuidedPauses.normalize(_guidedAudioId.value,seconds)
+            val pause = if(preferences.getBoolean("body_scan_pacing_v2",false)) GuidedPauses.normalize(_guidedAudioId.value,seconds)
             else GuidedPauses.migrateSeconds(_guidedAudioId.value,seconds)
+            if (upgradeDeepBreath) GuidedPauses.revisedDeepBreathPause(_guidedAudioId.value, pause,
+                preferences.getInt("guided_section_count", 0)) else pause
         }
         else GuidedPauses.legacySeconds(_guidedAudioId.value,preferences.getLong("guided_extra_ms",0)))
     val guidedPauseSeconds = _guidedPauseSeconds.asStateFlow()
@@ -183,7 +186,14 @@ class BreathStore(private val context: Context) {
     })
     val chimes = _chimes.asStateFlow()
     private val _presets = MutableStateFlow(run {
-        val saved = decodePresets(preferences.getString("meditation_presets", null))
+        val decoded = decodePresets(preferences.getString("meditation_presets", null))
+        val saved = if (upgradeDeepBreath) decoded.map { preset ->
+            val config = preset.configuration
+            val seconds = config.guidedPauseSeconds ?: return@map preset
+            val pause = GuidedPauses.revisedDeepBreathPause(config.guidedAudioId, seconds, config.guidanceSections)
+            if (pause == seconds) preset else MeditationPreset(preset.id, preset.name,
+                config.copy(guidedPauseSeconds = pause).normalized())
+        } else decoded
         val seeded = if(preferences.getBoolean("guided_presets_seeded", false)) saved else
             saved.savePreset("default-timer", "Default", currentConfiguration())
                 .savePreset("guided-meditation", "Breath", guidedConfiguration(GuidedMeditations.defaultBreath))
@@ -245,6 +255,11 @@ class BreathStore(private val context: Context) {
             putBoolean("studio_presets_v1", true)
             putBoolean("one_at_a_time_preset_v1", true)
             putBoolean("deep_breath_preset_v1", true)
+            if (upgradeDeepBreath) {
+                if (_guidedAudioId.value == GuidedMeditations.deepBreath.id)
+                    putInt("guided_pause_seconds", _guidedPauseSeconds.value)
+                putBoolean("deep_breath_timing_v2", true)
+            }
             putBoolean("preset_working_v7", true)
         }
         snapshots

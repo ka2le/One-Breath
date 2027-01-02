@@ -4,7 +4,7 @@ package dev.kalle.onebreath
 internal object GuidedClosing {
     private const val JOIN = 1L * GuidedMix.RATE
 
-    fun glenShort(id: String): List<MixSpan> {
+    fun glenShort(id: String, closing: List<MixSpan>): List<MixSpan> {
         val breath = StudioCatalog.breath_a.last().parts
         val eyes = when (id) {
             GuidedMeditations.vision.id, GuidedMeditations.together.id,
@@ -13,7 +13,7 @@ internal object GuidedClosing {
             else -> null
         }
         var start = 0L
-        val phrases = if (id == GuidedMeditations.deepBreath.id) DeepBreathCatalog.a.last().parts
+        val phrases = if (id == GuidedMeditations.deepBreath.id) closing
             else listOfNotNull(eyes, breath.first(), breath.last())
         return phrases.map { phrase ->
             phrase.copy(start = start).also { start += phrase.frames + JOIN }
