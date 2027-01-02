@@ -195,12 +195,12 @@ export function makePreview(seed = Math.floor(Math.random()*4294967296)) {
   const cache = new Map();
   return c => {
     if (!c.guided) return null;
-    const key = [c.guided, c.pause, c.sections].join("/");
+    const key = [c.guided, c.pause, c.sections, JSON.stringify(c.sharedMix)].join("/");
     if (!cache.has(key)) {
       let x = seed;
       const random = () => ((x = (Math.imul(x,1664525) + 1013904223) >>> 0) / 4294967296);
       if (cache.size >= 100) cache.clear();
-      cache.set(key,plan(c,random));
+      cache.set(key,plan(c,random,c.sharedMix));
     }
     return cache.get(key);
   };
@@ -286,6 +286,50 @@ export const guidedDefault = (id) => ({
     end: [{ sound: "double" }],
   },
 });
+
+// Links describe only the practice, pause and guidance. The same count can
+// omit different passages, so carry those positions and any variable takes.
+export function presetHash(c, {route, omitted}) {
+  const parts = [1, c.guided, c.pause, [guidance(c).count, ...omitted].join("-")];
+  if (c.guided === "guided-meditation") {
+    // Henry's Breath shuffles nine sections with two openings apiece.
+    const sections = catalog[c.guided].sections;
+    parts.push(route.map(({id, opening}) =>
+      (sections.findIndex(s=>s.id===id)*2 + opening).toString(36)).join(""));
+  } else if (studio.get(c.guided)?.b) parts.push(route);
+  return "#preset=" + parts.join(".");
+}
+
+export function readPresetHash(hash) {
+  if (hash.length > 128) return null;
+  const match = /^#preset=1\.([a-z-]+)\.(\d{1,3})\.(\d+(?:-\d+)*)(?:\.([a-z0-9]+))?$/.exec(hash);
+  if (!match) return null;
+  const [,guided,pause,level,takes] = match;
+  if (+pause > 300 || (!isStudio(guided) && !["guided-meditation","body-scan-current"].includes(guided)))
+    return null;
+  const c = {...guidedDefault(guided), pause:+pause};
+  const [count,...omitted] = level.split("-").map(Number);
+  if (count !== guidance(c).full) c.sections = count;
+  let route = takes;
+  if (guided === "guided-meditation") {
+    route = Array.from(takes || "", code => {
+      const n = parseInt(code,36);
+      return {id:catalog[guided].sections[Math.floor(n/2)]?.id, opening:n%2};
+    });
+  } else if (!studio.get(guided)?.b) {
+    route = plan(guidedDefault(guided),()=>0).choices.route;
+  }
+  c.sharedMix = {route,omitted};
+  try {
+    // Rebuild solely from bundled recordings, enforcing the same linked
+    // sections, required passages and opening order as a saved checkpoint.
+    plan(c,Math.random,c.sharedMix);
+    return presetHash(c,c.sharedMix) === hash ? c : null;
+  } catch {
+    return null;
+  }
+}
+
 export function duration(c) {
   if (!c.guided) return c.minutes * 60;
   if (c.sections != null) return plan(c,()=>0).frames / RATE;

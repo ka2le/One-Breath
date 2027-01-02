@@ -1049,6 +1049,21 @@ button[aria-checked=true]:after { left:24px; top:12px; width:24px; height:24px; 
   position:sticky; top:0; z-index:5; margin-top:-48px; pointer-events:none;
 }
 #clock-tools > * { pointer-events:auto; }
+.clock-actions, .shared-time { display:flex; align-items:center; }
+.clock-actions .icon:focus-visible { outline-offset:-3px; }
+#copy-preset { color:var(--sage); }
+#copy-preset[data-tip]:after { left:auto; right:0; }
+#sheet[data-kind=time] #sheet-status { position:static; text-align:center; }
+#sheet-status.success { color:var(--sage); }
+#sheet:has(#sheet-status.success:not([hidden])) .clock-actions .icon:after { display:none; }
+#manual-link { display:block; font-size:.9rem; color:var(--sage); }
+#manual-link input {
+  display:block; width:100%; min-height:48px; margin-top:8px; color:var(--paper); background:transparent;
+  border:0; border-bottom:1px solid var(--line);
+}
+.shared-time { justify-content:space-between; }
+.shared-values { display:flex; flex-wrap:wrap; gap:12px 24px; color:#aabfbe; padding:16px 0; }
+.shared-values strong { display:block; margin-top:6px; color:var(--sky); font-weight:400; font-size:1.125rem; }
 #meditation-type { max-width:calc(50% - 24px); border:0; padding:0; font-size:.9rem; }
 #export-audio, #cue-undo, #export-error button, #timing-warning button { color:var(--sage); }
 #export-error, #timing-warning { display:flex; gap:8px; align-items:center; justify-content:center;
@@ -1105,9 +1120,11 @@ button[aria-checked=true]:after { left:24px; top:12px; width:24px; height:24px; 
 .controls:has(#interval-row:not([hidden])) { background:var(--panel); padding:6px; border-radius:24px; gap:0; }
 .controls:has(#interval-row:not([hidden])) .quick button:not(.selected) { background:none; }
 @media (max-height:450px) and (min-width:600px) {
+  #sheet[data-kind=shared] { max-height:calc(100dvh - 12px); padding-bottom:12px; }
+  .shared-values { padding-block:8px; }
   #sheet[data-kind=time] { max-width:760px; width:95vw; max-height:calc(100dvh - 12px); }
   #sheet[data-kind=time] #sheet-body { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; align-items:center; }
-  .time-header,.time-total,#timing-warning,#export-error { grid-column:1; }
-  #sheet[data-kind=time] .guidance, #sheet[data-kind=time] #sheet-body > .wheel-wrap { grid-column:2; grid-row:1/5; }
+  .time-header,.time-total,#timing-warning,#export-error,#manual-link { grid-column:1; }
+  #sheet[data-kind=time] .guidance, #sheet[data-kind=time] #sheet-body > .wheel-wrap { grid-column:2; grid-row:1/6; }
   #sheet[data-kind=time] .sheet-quick { grid-column:1/-1; }
 }

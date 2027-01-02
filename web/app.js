@@ -4,7 +4,7 @@ import {grass} from "./grass.js";
 import {
   clone,
   meditationType, voice, withType, withVoice, migratePresets,
-  initial, isStudio, legacyPlan, guidance, makePreview,
+  initial, isStudio, legacyPlan, guidance, makePreview, presetHash, readPresetHash,
   plan,
   duration,
   pauseForMinutes,
@@ -107,6 +107,7 @@ const paths = {
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
   download: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19",
   upload: "M12 16V4M7 9l5-5 5 5M4 17v4h16v-4",
 };
 const settingsArt =
@@ -140,9 +141,10 @@ function save() {
     );
   }
 }
-function notify(text) {
+function notify(text,success=false) {
   text = t(text);
   const inSheet = $("#sheet").open;
+  $("#sheet-status").classList.toggle("success",success);
   $("#sheet-status").hidden = !inSheet;
   $("#sheet-status").textContent = inSheet ? text : "";
   $("#toast").textContent = inSheet ? "" : text;
@@ -161,6 +163,14 @@ function changed(mutator) {
   const before = JSON.stringify(state.config);
   mutator(state.config);
   if (JSON.stringify(state.config) !== before) {
+    // Keep the shared reading when adjusting pauses or undoing an edit.
+    // A different guidance level calls for a new selection of passages.
+    const c = state.config, original = pausedEdit?.config;
+    if (original?.sharedMix && c.guided === original.guided &&
+        guidance(c).count === guidance(original).count) c.sharedMix = original.sharedMix;
+    else if (c.sharedMix && c.sharedMix.omitted.length !== guidance(c).full - guidance(c).count)
+      delete c.sharedMix;
+    $("#manual-link")?.setAttribute("hidden","");
     reconcileEditor();
     if (!state.config.guided) state.timerConfig = clone(state.config);
     save();
@@ -539,6 +549,7 @@ window.addEventListener("popstate", e => {
 });
 function closeSheet() {
   clearTimeout(wheelTimer);
+  sharedPreset = null;
   pausedEdit = removedCue = null;
   dropModal();
   stack = [];
@@ -663,6 +674,7 @@ function showSheet(type) {
   $("#sheet").dataset.kind = type;
   $("#presets").setAttribute("aria-expanded",type==="presets");
   const titles = {
+    shared:"Shared preset",
     presets:"Meditation presets", "preset-info":"About meditation presets", settings:"Settings",
     time:"Meditation duration", chimes:"Chimes", info:"How it works", reminders:"Reminders",
     "reminder-editor":"Edit reminder", "reminder-help":"About reminders", permission:"Enable notifications",
@@ -705,6 +717,7 @@ function renderSheet() {
   if (sheetType === "reminders") renderReminders(body);
   if (sheetType === "reminder-editor") renderReminderEditor(body);
   if (sheetType === "time") renderWheel();
+  if (sheetType === "shared") renderSharedPreset(body);
   if (sheetType === "presets") {
     renderPresets();
     $(".preset.selected")?.scrollIntoView({block:"nearest"});
@@ -919,6 +932,78 @@ function rename(id, value) {
   }
   p.name = name; save(); render();
 }
+let sharedPreset = null;
+async function copyPreset() {
+  const c = state.config;
+  const hash = presetHash(c,(state.session?.plan || upcoming(c)).choices);
+  const url = new URL("./", location.href).href + hash;
+  const manual = $("#manual-link");
+  manual.hidden = true;
+  try {
+    await navigator.clipboard.writeText(url);
+    if (manual.isConnected && sheetType === "time") notify("Preset link copied",true);
+  } catch {
+    // Permission may be denied or the clipboard API unavailable.
+    if (!manual.isConnected || sheetType !== "time" || state.config !== c) return;
+    manual.hidden = false;
+    const input = manual.querySelector("input");
+    input.value = url;
+    input.onclick = () => input.select();
+    input.focus();
+    input.select();
+  }
+}
+function openPresetLink() {
+  if (!location.hash.startsWith("#preset=")) return false;
+  const config = readPresetHash(location.hash);
+  history.replaceState(null,"",location.pathname + location.search);
+  if (!config) {
+    notify("Invalid preset link. Ask for a new link.");
+    return false;
+  }
+  sharedPreset = config;
+  openSheet("shared");
+  return true;
+}
+function renderSharedPreset(body) {
+  const c = sharedPreset;
+  const {count,full} = guidance(c);
+  const name = t(practices[meditationType(c)]);
+  const time = clock(previewDuration(c));
+  const narrator = voice(c) === "glen" ? "Glen" : "Henry";
+  $("#sheet-label").textContent = name + " · " + narrator;
+  body.innerHTML = `<div class="shared-time">
+      <span class="wheel-total">${time}</span>
+      ${iconButton("download","Download meditation audio",'id="export-audio"')}
+    </div>
+    <div id="export-error" role="alert" hidden></div>
+    <div class="shared-values">
+      <span>${t("Average pause")} <strong>${c.pause} s</strong></span>
+      <span>${t("Amount of guidance")} <strong>${count} / ${full}</strong></span>
+    </div>
+    ${state.session ? `<p class="delivery">${t("Saving keeps your current session.")}</p>` : ""}
+    <button class="filled" id="use-preset">${t(state.session ? "Save as new preset" : "Use preset")}</button>`;
+  $("#export-audio").onclick = download;
+  renderExport();
+  $("#use-preset").onclick = () => {
+    if (state.session) {
+      if (state.presets.length>=1024) return notify(t("Delete a preset to make room.","Ta bort ett förval för att få plats."));
+      state.presets.push({id:crypto.randomUUID(), name:name+" · "+time, config:c});
+      closeSheet();
+      notify("Preset saved");
+    } else {
+      state.config = c;
+      state.editing = null;
+      state.rotation = {start:-1,interval:-1,end:-1};
+      historyVisible = state.historyVisible = false;
+      message = "";
+      closeSheet();
+      render();
+      $("#play").focus();
+    }
+    save();
+  };
+}
 let exporting = false, exportError = "";
 function renderExport() {
   const action = $("#export-audio");
@@ -938,10 +1023,14 @@ function renderExport() {
 }
 async function download() {
   if (exporting) return;
-  const filename = title().replace(/[\\/:*?"<>|]+/g,"").trim() + ".wav";
+  const shared = sheetType === "shared" && sharedPreset;
+  const config = shared || state.config;
+  const timeline = shared ? upcoming(config) : state.session?.plan || upcoming(config);
+  const filename = (shared ? t(practices[meditationType(config)]) : title())
+    .replace(/[\\/:*?"<>|]+/g,"").trim() + ".wav";
   exporting = true; exportError = ""; renderExport();
   try {
-    const blob = await exportAudio(clone(state.config),clone(state.rotation),state.session?.plan || upcoming(state.config));
+    const blob = await exportAudio(clone(config),clone(state.rotation),timeline);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = filename;
@@ -957,8 +1046,11 @@ function timeHeader(c) {
   $(".sheet-handle").insertAdjacentHTML("afterend",`<div id="clock-tools">
     <select id="meditation-type" aria-label="${t("Meditation type")}">${Object.entries(practices).map(([id,label]) =>
       `<option value="${id}" ${meditationType(c)===id ? "selected" : ""}>${t(label)}</option>`).join("")}</select>
-    ${iconButton("download","Download meditation audio",'id="export-audio"')}</div>`);
+    <div class="clock-actions">
+      ${c.guided && c.guided !== "body-scan" && (!state.session || state.session.plan?.version===4) ? iconButton("link","Copy preset link",'id="copy-preset"') : ""}
+      ${iconButton("download","Download meditation audio",'id="export-audio"')}</div></div>`);
   return `<div id="export-error" role="alert" hidden></div>
+    <label id="manual-link" hidden>${t("Copy this preset link")}<input readonly></label>
     <div class="time-header" ${state.editing ? "" : "hidden"}><input id="time-name" aria-label="${t("Meditation name")}" maxlength="80" value="${escape(title())}"></div>`;
 }
 function voiceControl(c) {
@@ -971,6 +1063,7 @@ function bindTimeHeader() {
   name.onblur = () => { name.value = title(); };
   name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
   $("#export-audio").onclick = download;
+  $("#copy-preset")?.addEventListener("click",copyPreset);
   renderExport();
   function replace(next,selector) {
     changed(()=>{state.config = next;});
@@ -1533,6 +1626,8 @@ function validate(s) {
       const {min,full,count} = guidance(c);
       if (!Number.isInteger(count) || count < min || count > full) throw Error("Invalid guidance level.");
     }
+    if (c.sharedMix != null && plan(c, Math.random, c.sharedMix)?.version !== 4)
+      throw Error("Invalid shared guidance.");
     for (const event of ["start", "interval", "end"])
       if (
         !Array.isArray(c.cues[event]) ||
@@ -1632,7 +1727,8 @@ window.addEventListener("storage", (e) => {
         validate(next);
         if (next.session) next.session.status = "paused";
         state = next;
-        if (sheetType) closeSheet();
+        if (sheetType === "shared") renderSharedPreset($("#sheet-body"));
+        else if (sheetType) closeSheet();
         addedRule=removedRule=null;
         deletion = state.deletion || null;
         render();
@@ -1687,6 +1783,8 @@ function renderHelp(body) {
   if (["preset-info","info"].includes(sheetType)) {
     paragraph("Tap the clock to change the practice or save a WAV with its pauses and chimes. Vibrations are silent in the file. Undo your edits before leaving the clock to keep a paused session.",
       "Tryck på klockan för att ändra övning eller spara en WAV-fil med pauser och signaler. Vibrationssteg är tysta i filen. Ångra dina ändringar innan du lämnar klockan för att behålla det pausade passet.");
+    paragraph("Copy a guided preset link beside the download button. It shares only the practice, pauses and exact guidance. You can save a shared preset for later during a session.",
+      "Kopiera en länk till ett guidat förval bredvid nedladdningsknappen. Bara övningen, pauserna och den exakta guidningen delas. Du kan spara ett delat förval till senare under ett pass.");
     paragraph("Tap the name at the top to load a preset. Loading stops the session and replaces your edits. Save as new preset keeps a separate copy. Use the pen to rename or delete.",
       "Tryck på namnet högst upp för att ladda ett förval. Det stoppar passet och ersätter dina ändringar. Spara som nytt förval skapar en egen kopia. Använd pennan för att byta namn eller ta bort.");
     paragraph("Glen guides all seven practices in English. Breath and Body Scan also offer Henry. Deep Breath uses two inhales and one slow exhale. Resume keeps your mix. Less guidance keeps the core sections and shortens the ending. A minute shortcut restores all sections.",
@@ -2070,7 +2168,8 @@ async function cacheAudio() {
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(()=>{});
 render();
-save();
+if (!openPresetLink()) save();
+window.addEventListener("hashchange",openPresetLink);
 checkReminders();
 requestAnimationFrame(frame);
 

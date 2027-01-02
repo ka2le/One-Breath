@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
-  plan, legacyPlan, guidance, makePreview,
+  plan, legacyPlan, guidance, makePreview, presetHash, readPresetHash,
   guidedDefault,
   pauseForMinutes,
   duration,
@@ -380,6 +380,38 @@ test("Deep Breath preserves the approved cues and comparison across personalized
   }
 });
 
+test("guided preset links keep exact readings across seeds without personal data", () => {
+  const sender = makePreview(23), receiver = makePreview(738401);
+  for (const id of ["deep-breath","breath-glen-a","body-scan-glen-a","guided-meditation",
+      "body-scan-current","vision","sound","together","one-at-a-time"]) {
+    const c = guidedDefault(id), {min,full} = guidance(c);
+    for (const pause of [0,33,300]) for (let sections=min; sections<=full; sections++) {
+      const source = {...c, pause, sections, name:"Private name", days:{private:true}};
+      const original = sender(source);
+      const hash = presetHash(source,original.choices);
+      assert(!hash.includes("private"));
+      const linked = readPresetHash(hash);
+      assert.deepEqual(receiver(linked),original,hash);
+      assert.equal(presetHash(linked,receiver(linked).choices),hash);
+    }
+  }
+  for (const cuts of ["4-7","8-9"]) {
+    const hash = "#preset=1.deep-breath.22.9-"+cuts;
+    const c = readPresetHash(hash);
+    assert.equal(presetHash(c,receiver(c).choices),hash);
+  }
+});
+
+test("invalid presets cannot select unsupported recordings, pauses, cuts or takes", () => {
+  for (const value of ["2.deep-breath.33.11","1.fake.30.11","1.constructor.1.1",
+      "1.deep-breath.301.11","1.deep-breath.-1.11","1.deep-breath.1.9-4",
+      "1.deep-breath.1.9-4-4","1.deep-breath.1.10-1","1.deep-breath.1.10-4.bb",
+      "1.deep-breath.1.11&name=ignored","1.sound.5.10.ababababab","1.guided-meditation.1.9.000000000",
+      "1.breath-glen-a.1.9","1.vision.1.10."+"a".repeat(130)]) {
+    assert.equal(readPresetHash("#preset="+value),null,value);
+  }
+});
+
 test("Deep Breath exports the chosen WAV with both bells, complete phrases and quiet comparisons", async t => {
   const load = path => Uint8Array.from(readFileSync(path)).buffer;
   t.mock.method(globalThis,"fetch",async path=>new Response(load(path)));
@@ -387,9 +419,12 @@ test("Deep Breath exports the chosen WAV with both bells, complete phrases and q
   const bell = source("completion");
   const boundary = 2*bell.byteLength;
   const config = guidedDefault("deep-breath");
-  for (const c of [config,{...config,sections:7,pause:1}]) {
+  for (const c of [config,{...config,sections:7,pause:1},{...config,sections:9,pause:22}]) {
     const timeline = plan(c);
     const wav = await (await exportAudio(c,{},timeline)).arrayBuffer();
+    const linked = readPresetHash(presetHash(c,timeline.choices));
+    const copy = await (await exportAudio(linked,{},makePreview(0)(linked))).arrayBuffer();
+    assert.ok(Buffer.from(wav).equals(Buffer.from(copy)), "shared WAV is byte-for-byte identical");
     assert.equal(new DataView(wav).getUint32(24,true),RATE);
     const audio = new Uint8Array(pcm(wav));
     assert.equal(audio.length,2*boundary+2*timeline.frames);
