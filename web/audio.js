@@ -103,6 +103,14 @@ export function presetAudio(config, checkpoint) {
   return [...files].sort();
 }
 
+export function allowBackgroundAudio(connection, mobile) {
+  if (connection?.saveData || connection?.metered ||
+      ["cellular","bluetooth","none"].includes(connection?.type) ||
+      ["slow-2g","2g","3g"].includes(connection?.effectiveType)) return false;
+  // Some mobile browsers omit the connection type even on cellular data.
+  return !mobile || ["ethernet","wifi"].includes(connection?.type);
+}
+
 // Save the mix the clock is previewing, without advancing its cue queues.
 // Guided boundary bells are at half the sample rate of the spoken passages.
 export async function exportAudio(c, rotation, timeline) {

@@ -19,7 +19,7 @@ import {
   RATE,
   recordPractice,
 } from "./model.js";
-import { Playback, exportAudio, presetAudio } from "./audio.js";
+import { Playback, exportAudio, presetAudio, allowBackgroundAudio } from "./audio.js";
 const $ = (s) => document.querySelector(s),
   key = "one-breath.meditation.v1";
 const practices = {
@@ -405,7 +405,7 @@ function render() {
     running = s?.status === "running",
     active = !!s,
     canEdit = editable();
-  $("#preset-name").innerHTML = escape(title()) + icon("down");
+  $("#preset-name").innerHTML = "<span>" + escape(title()) + "</span>" + icon("down");
   showAvailability();
   moveGrass(running);
   $("#play").innerHTML = icon(running || preparing ? "pause" : "play");
@@ -920,6 +920,10 @@ function syncWheel(scroll = true) {
 function loadPreset(id) {
   const p = state.presets.find(p => p.id === id);
   if (!p) return;
+  if (!libraryPreference) {
+    rememberLibrary("auto");
+    selectionKey = null;
+  }
   // Switching always ends the old practice, even if its configuration is identical.
   checkpoint(); engine.stop(); releaseWake();
   state.session = null; preparing = false; message = "";
@@ -1805,8 +1809,10 @@ function renderHelp(body) {
       "Signalerna växlar mellan ljud och vibrationer i varje lista. Dra i handtaget eller tryck på det för att flytta en signal. Lägg till samma signal flera gånger för att höra den oftare. Tomma listor är tysta. Guidade övningar börjar och slutar med Dubbel.");
     paragraph("Keep this page open for playback and reminders. Browsers can suspend inactive tabs or stop audio when the screen locks. Reopening restores the latest checkpoint paused. Headphones, vibration and screen wake depend on your browser.",
       "Håll sidan öppen för uppspelning och påminnelser. Webbläsaren kan pausa inaktiva flikar eller stoppa ljudet när skärmen låses. När du öppnar sidan igen återställs den senaste positionen pausad. Hörlurar, vibration och skärmlås beror på webbläsaren.");
-    paragraph("Wait for Ready offline under the preset name. Reopen this page in the same browser to play or download it without a connection. Other practices or changes to a shared reading may need more audio. Export a backup before clearing site data.",
-      "Vänta tills Klar offline visas under förvalets namn. Öppna sidan i samma webbläsare för att spela upp eller ladda ned utan uppkoppling. Andra övningar eller ändrad guidning i ett delat förval kan kräva mer ljud. Exportera en säkerhetskopia innan du rensar webbplatsens data.");
+    paragraph("Your preset saves first. Keep this page open until All practices offline appears to use every practice, voice and chime without a connection. Reopen this page in the same browser.",
+      "Ditt förval sparas först. Låt sidan vara öppen tills Alla övningar offline visas för att använda alla övningar, röster och signaler utan uppkoppling. Öppna sidan igen i samma webbläsare.");
+    paragraph("The full download is 291 MB. Pause and resume here. On mobile data or with Data Saver, choose Save all to continue. Export a backup before clearing site data.",
+      "Alla ljud tar 291 MB. Pausa och fortsätt här. Välj Spara alla för att fortsätta med mobildata eller datasparläge. Exportera en säkerhetskopia innan du rensar webbplatsens data.");
     if ("caches" in window && "serviceWorker" in navigator) {
       notes.insertAdjacentHTML("beforeend",'<button id="offline" class="text-action"></button>');
       $("#offline").onclick = cacheAudio;
@@ -2163,13 +2169,13 @@ async function prepareAudio(paths, signal, progress) {
   return new Promise((resolve,reject)=>{
     const {port1,port2} = new MessageChannel();
     let timer;
-    function finish(error) {
+    function finish(error,all) {
       clearTimeout(timer);
       signal.removeEventListener("abort",cancel);
       if (error) port1.postMessage("stop");
       port1.close();
       if (error) reject(error);
-      else resolve();
+      else resolve(all);
     }
     function cancel() { finish(signal.reason); }
     function watch() {
@@ -2177,10 +2183,10 @@ async function prepareAudio(paths, signal, progress) {
       timer = setTimeout(()=>finish(Error("Offline preparation timed out")),60000);
     }
     signal.addEventListener("abort",cancel);
-    port1.onmessage = ({data:{done,total,error,detail}})=>{
+    port1.onmessage = ({data:{done,total,error,detail,bytes,all}})=>{
       if (error) return finish(new DOMException(detail,error));
-      progress(done,total);
-      if (done===total) finish();
+      progress(done,total,bytes);
+      if (done===total) finish(null,all);
       else watch();
     };
     watch();
@@ -2189,20 +2195,39 @@ async function prepareAudio(paths, signal, progress) {
   });
 }
 let selectionKey, selectionTask, availability = "", progress = "";
+const libraryKey = "one-breath.offline-library.v1";
+const mobile = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+let libraryPreference, libraryTimer, offlineTask, libraryReady = false, libraryError = "";
+let downloadedMB = 0;
+try { libraryPreference = localStorage.getItem(libraryKey); } catch {}
+function rememberLibrary(preference) {
+  libraryPreference = preference;
+  try { localStorage.setItem(libraryKey,preference); } catch {}
+}
 function showAvailability() {
   const label = $("#preset-offline");
   const retry = $("#retry-offline");
+  const control = $("#library-control");
   const status = stored ? availability : "settings";
   const messages = {
     settings:t("Can’t save settings","Kan inte spara inställningar"),
     unavailable:t("Offline storage unavailable","Offlinelagring saknas"),
     saving:t("Saving offline","Sparar offline") + progress,
-    ready:t("Ready offline","Klar offline"),
+    ready:t("Preset offline","Förval offline"),
     quota:t("Free up space to save offline","Frigör utrymme för att spara offline"),
     failed:t("Couldn’t save offline","Kunde inte spara offline"),
     disconnected:t("Connect to finish saving","Anslut för att spara klart"),
   };
-  const text = messages[status] || "";
+  let text = messages[status] || "";
+  control.hidden = status !== "ready" || libraryReady ||
+    (!offlineTask && (!libraryPreference || !navigator.onLine));
+  if (status === "ready") {
+    if (libraryReady) text = t("All practices offline","Alla övningar offline");
+    else if (offlineTask) text = t("Preset offline","Förval offline")+" · "+downloadedMB+"/291 MB";
+    else if (libraryError) text = t("Preset offline","Förval offline")+" · "+libraryError;
+  }
+  if (!control.hidden) control.textContent = libraryAction();
+  label.setAttribute("aria-live", offlineTask || status === "saving" ? "off" : "polite");
   if (label.textContent !== text) label.textContent = text;
   label.classList.toggle("failed",["settings","quota","failed","disconnected"].includes(status));
   retry.hidden = !label.classList.contains("failed");
@@ -2214,7 +2239,13 @@ function syncOffline() {
   const c = state.config, checkpoint = state.session?.plan;
   const next = JSON.stringify([c.guided,c.sharedMix,c.guided && c.cues,
     checkpoint && checkpoint.version !== 4 ? checkpoint.choices : null]);
-  if (next === selectionKey) return showAvailability();
+  if (next === selectionKey) {
+    if (!libraryPreference && (state.editing !== "default" || state.session)) {
+      rememberLibrary("auto");
+      scheduleLibrary();
+    }
+    return showAvailability();
+  }
   selectionKey = next;
   selectionTask?.abort();
   if (!supportsOffline) {
@@ -2228,10 +2259,13 @@ function syncOffline() {
   prepareAudio(presetAudio(c,checkpoint),task.signal,(done,total)=>{
     progress = " · "+done+"/"+total;
     showAvailability();
-  }).then(()=>{
+  }).then(all=>{
     if (task.signal.aborted) return;
     availability = "ready";
-    showAvailability();
+    libraryReady = !!all;
+    if (!libraryPreference && (state.editing !== "default" || state.session))
+      rememberLibrary("auto");
+    scheduleLibrary();
   }).catch(error=>{
     if (task.signal.aborted) return;
     console.warn("Offline preset",error);
@@ -2245,32 +2279,80 @@ window.addEventListener("online",()=>{
   if (availability==="failed" || availability==="disconnected") {
     selectionKey = null;
     syncOffline();
-  }
+  } else scheduleLibrary();
 });
 
-let offlineTask = null, downloaded = 0, fileCount = 0;
+function libraryAction() {
+  if (offlineTask || libraryTimer) return t("Pause download","Pausa hämtning");
+  if (libraryReady) return t("Audio saved · Check again","Ljud sparat · Kontrollera igen");
+  if (libraryError) return t("Retry all","Försök igen");
+  if (libraryPreference === "paused") return t("Resume download","Fortsätt hämta");
+  return t("Save all (291 MB)","Spara alla (291 MB)");
+}
 function offlineLabel() {
+  showAvailability();
   const b = $("#offline");
   if (!b) return;
-  b.textContent = offlineTask ? t("Cancel","Avbryt")+" · "+downloaded+"/"+fileCount
-    : fileCount && downloaded === fileCount ? t("Audio saved · Check again","Ljud sparat · Kontrollera igen")
-    : t("Download all audio · 291 MB","Hämta allt ljud · 291 MB");
+  b.textContent = libraryAction() + (offlineTask ? " · "+downloadedMB+"/291 MB" : "");
 }
-async function cacheAudio() {
-  if (offlineTask) {offlineTask.abort();return;}
+function scheduleLibrary() {
+  clearTimeout(libraryTimer);
+  libraryTimer = null;
+  const allowed = navigator.onLine && allowBackgroundAudio(navigator.connection,mobile);
+  if (!allowed && offlineTask?.automatic) offlineTask.abort();
+  if (allowed && !libraryReady && !offlineTask && libraryPreference==="auto" &&
+      stored && availability==="ready") {
+    // Let a quick preset switch finish before requesting other practices.
+    libraryTimer = setTimeout(()=>{
+      libraryTimer = null;
+      downloadLibrary(true);
+    },1500);
+  }
+  offlineLabel();
+}
+window.addEventListener("offline",scheduleLibrary);
+navigator.connection?.addEventListener?.("change",scheduleLibrary);
+window.addEventListener("storage",e=>{
+  if (e.key !== libraryKey) return;
+  libraryPreference = e.newValue;
+  if (libraryPreference === "paused") offlineTask?.abort();
+  scheduleLibrary();
+});
+$("#library-control").onclick = cacheAudio;
+function cacheAudio() {
+  if (offlineTask || libraryTimer) {
+    clearTimeout(libraryTimer);
+    libraryTimer = null;
+    rememberLibrary("paused");
+    offlineTask?.abort();
+    offlineLabel();
+    return;
+  }
+  rememberLibrary("auto");
+  downloadLibrary(false);
+}
+async function downloadLibrary(automatic) {
+  if (offlineTask || (automatic && (availability !== "ready" || libraryReady))) return;
   const task = offlineTask = new AbortController();
-  downloaded = fileCount = 0;
+  task.automatic = automatic;
+  libraryError = "";
+  downloadedMB = 0;
   try {
     offlineLabel();
-    await prepareAudio(null,task.signal,(done,total)=>{
-      downloaded = done;
-      fileCount = total;
-      offlineLabel();
+    await prepareAudio(null,task.signal,(_done,_total,bytes=0)=>{
+      const current = Math.floor(bytes/1000000);
+      if (current !== downloadedMB) { downloadedMB = current; offlineLabel(); }
     });
+    libraryReady = true;
     if (availability !== "ready") { selectionKey = null; syncOffline(); }
   } catch(e) {
-    task.abort();
-    if (e.name !== "AbortError") notify(t("Audio download failed. Retry here.","Kunde inte hämta ljud. Försök igen här.")+" "+e.message);
+    if (e.name !== "AbortError") {
+      console.warn("Offline library",e);
+      libraryReady = false;
+      libraryError = e.name === "QuotaExceededError" ? t("Free up space","Frigör utrymme")
+        : t("Library incomplete","Ofullständigt ljudbibliotek");
+      if (!automatic) notify(t("Audio download failed. Retry here.","Kunde inte hämta ljud. Försök igen här.")+" "+e.message);
+    }
   } finally { offlineTask=null;offlineLabel(); }
 }
 render();

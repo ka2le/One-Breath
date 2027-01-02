@@ -1,6 +1,6 @@
 // All One Breath Pages share an origin with other projects. Own only this
 // scope, the two namespaced caches and notifications carrying our tag.
-const shell = "one-breath-shell-20270102-3", audio = "one-breath-audio-v1";
+const shell = "one-breath-shell-20270102-4", audio = "one-breath-audio-v1";
 const files = ["./","index.html","style.css","app.js","audio.js","catalog.js","studio.js",
   "model.js","journal.js","language.js","grass.js","icon.svg","fonts/Roboto.ttf","audio/provenance.json"];
 const urls = new Set(files.map(path=>new URL(path,self.registration.scope).href));
@@ -18,24 +18,29 @@ self.addEventListener("activate", e=>e.waitUntil((async()=>{
 // Keep a preparation alive across navigation. A later selection can retire
 // the queue without cancelling a file already needed by Play or another tab.
 const pending = new Map();
-async function saveClip(cache, path, hash) {
+async function saveClip(cache, path, hash, background) {
   const url = new URL(path,self.registration.scope).href;
   if (pending.has(url)) return pending.get(url);
   async function verified(response) {
     if (response?.status !== 200) return false;
-    const bytes = await crypto.subtle.digest("SHA-256",await response.arrayBuffer());
-    return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("") === hash;
+    const data = await response.arrayBuffer();
+    const bytes = await crypto.subtle.digest("SHA-256",data);
+    return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("") === hash
+      ? data.byteLength : 0;
   }
   const task = (async()=>{
     const saved = await cache.match(url);
-    if (await verified(saved)) return;
+    const existing = await verified(saved);
+    if (existing) return existing;
     if (saved) await cache.delete(url);
-    const response = await fetch(url,{cache:"reload"});
-    if (!await verified(response.clone())) throw Error("Invalid audio: "+path);
+    const response = await fetch(url,{cache:"reload",priority:background ? "low" : "auto"});
+    const length = await verified(response.clone());
+    if (!length) throw Error("Invalid audio: "+path);
     await cache.put(url,response);
+    return length;
   })();
   pending.set(url,task);
-  try { await task; } finally { pending.delete(url); }
+  try { return await task; } finally { pending.delete(url); }
 }
 async function prepare(paths, port) {
   let stopped = false;
@@ -50,18 +55,25 @@ async function prepare(paths, port) {
       .map(f=>[f.path,f.sha256]));
     const queue = paths ?? [...hashes.keys()];
     const cache = await caches.open(audio);
-    let done = 0;
+    let done = 0, bytes = 0;
     const total = queue.length;
     port.postMessage({done,total});
     async function download() {
       while (!stopped && queue.length) {
         const path = queue.shift();
         if (!hashes.has(path)) throw Error("Unknown recording");
-        await saveClip(cache,path,hashes.get(path));
-        if (!stopped) port.postMessage({done:++done,total});
+        const size = await saveClip(cache,path,hashes.get(path),paths == null);
+        bytes += size;
+        if (!stopped && ++done < total) port.postMessage({done,total,bytes});
       }
     }
-    await Promise.all(Array.from({length:4},download));
+    await Promise.all(Array.from({length:paths == null ? 2 : 4},download));
+    if (stopped) return;
+    // On later visits check the inventory without reading 291 MB from disk.
+    const saved = new Set((await cache.keys()).map(request=>request.url));
+    const all = [...hashes.keys()].every(path=>saved.has(new URL(path,self.registration.scope).href));
+    if (paths == null && !all) throw Error("Audio library incomplete");
+    port.postMessage({done,total,bytes,all});
   } catch (error) {
     stopped = true;
     port.postMessage({error:error.name,detail:error.message});

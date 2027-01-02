@@ -17,7 +17,7 @@ import {
   recordPractice,
   meditationType, voice, withType, withVoice, migratePresets,
 } from "../model.js";
-import { pcm, wavHeader, silence, exportAudio, presetAudio } from "../audio.js";
+import { pcm, wavHeader, silence, exportAudio, presetAudio, allowBackgroundAudio } from "../audio.js";
 test("legacy all-A whole-second plans and protected closing", () => {
   for (const [id, min, gaps] of [
     ["guided-meditation", 178.804, 8],
@@ -443,6 +443,19 @@ test("offline selections cover timer previews, randomized plays, short endings a
   const old = legacyPlan(breath,()=>0);
   const cache = new Set(presetAudio(breath,old));
   for (const {clip} of old.spans) assert.ok(cache.has("audio/"+clip+".wav"),clip);
+});
+
+test("the background library respects metering, slow links and unknown mobile connections", () => {
+  for (const connection of [{type:"cellular"}, {type:"wifi",saveData:true}, {metered:true},
+      {type:"bluetooth"}, {type:"none"}, {effectiveType:"3g"}, {effectiveType:"slow-2g"}]) {
+    assert.equal(allowBackgroundAudio(connection,false),false);
+    assert.equal(allowBackgroundAudio(connection,true),false);
+  }
+  assert.equal(allowBackgroundAudio(undefined,true),false);
+  assert.equal(allowBackgroundAudio({effectiveType:"4g"},true),false);
+  assert.equal(allowBackgroundAudio({type:"wifi"},true),true);
+  assert.equal(allowBackgroundAudio({type:"ethernet"},false),true);
+  assert.equal(allowBackgroundAudio(undefined,false),true);
 });
 
 test("invalid presets cannot select unsupported recordings, pauses, cuts or takes", () => {
