@@ -17,7 +17,7 @@ import {
   recordPractice,
   meditationType, voice, withType, withVoice, migratePresets,
 } from "../model.js";
-import { pcm, wavHeader, silence } from "../audio.js";
+import { pcm, wavHeader, silence, exportAudio } from "../audio.js";
 test("legacy all-A whole-second plans and protected closing", () => {
   for (const [id, min, gaps] of [
     ["guided-meditation", 178.804, 8],
@@ -86,11 +86,12 @@ test("duplicate occurrences rotate independently, move and transfer without loss
   assert.equal(moved.end.length, 2);
   assert.equal(s.config.cues.start.length, 3);
 });
-test("all distributable audio hashes match Android runtime bytes", () => {
+test("all distributable audio hashes and PCM lengths match the runtime manifest", () => {
   const provenance = JSON.parse(
     readFileSync(new URL("../audio/provenance.json", import.meta.url)),
   );
-  assert.equal(provenance.files.length, 484);
+  assert.equal(provenance.files.length, 512);
+  assert.equal(new Set(provenance.files.map(f => f.path)).size, provenance.files.length);
   for (const file of provenance.files) {
     const bytes = readFileSync(new URL("../" + file.path, import.meta.url));
     assert.equal(
@@ -219,6 +220,7 @@ test("migration adds only new starters once, keeps edited names, deleted starter
   const s=initial();
   delete s.studioPresets;
   delete s.oneAtATime;
+  delete s.deepBreath;
   s.presets=s.presets.slice(1,3);
   s.presets[0].name="Custom";
   s.editing="breath";
@@ -226,13 +228,13 @@ test("migration adds only new starters once, keeps edited names, deleted starter
   s.session={plan:legacyPlan(s.config),status:"paused"};
   const old=clone(s.session);
   migratePresets(s);
-  assert.deepEqual(s.presets.map(p=>p.name),["Custom","Body Scan","Vision","Sound","Split attention","One at a Time"]);
+  assert.deepEqual(s.presets.map(p=>p.name),["Custom","Body Scan","Vision","Sound","Split attention","One at a Time","Deep Breath"]);
   setLanguage("sv");
-  assert.deepEqual(s.presets.map(displayName),["Custom","Kroppsskanning","Syn","Ljud","Delad uppmärksamhet","En sak i taget"]);
+  assert.deepEqual(s.presets.map(displayName),["Custom","Kroppsskanning","Syn","Ljud","Delad uppmärksamhet","En sak i taget","Djupandning"]);
   setLanguage("en");
   s.presets.pop();
   migratePresets(s);
-  assert.equal(s.presets.length,5);
+  assert.equal(s.presets.length,6);
   assert.deepEqual(s.session,old);
   assert.equal(withType(guidedDefault("guided-meditation"),"vision").guided,"vision");
   assert.equal(voice(withType(initial().config,"body")),"glen");
@@ -289,7 +291,7 @@ test("Remove 1 and Undo leave in-app minutes and completions in place",()=>{
 test("all section counts preserve mandatory positions, compatible choices and precise closing",()=>{
   const preview=makePreview(871763);
   for (const id of ["breath-glen-a","body-scan-glen-a","guided-meditation","body-scan-current",
-      "vision","sound","together","one-at-a-time"]) {
+      "vision","sound","together","one-at-a-time","deep-breath"]) {
     const c=guidedDefault(id), {min,full,positions}=guidance(c);
     const original=preview(c);
     for(let n=min;n<=full;n++) {
@@ -321,9 +323,85 @@ test("upgrade preserves renamed starters, edited drafts, deleted starters and th
     session:{plan:plan(config,Math.random,"a".repeat(10))}};
   const oldPlan=clone(old.session.plan);
   migratePresets(old); migratePresets(old);
-  assert.deepEqual(old.presets.map(p=>p.name),["Mine","One at a Time","Mine (edited)"]);
+  assert.deepEqual(old.presets.map(p=>p.name),["Mine","One at a Time","Deep Breath","Mine (edited)"]);
   assert.deepEqual(old.presets[0].config,baseline);
-  assert.deepEqual(old.presets[2].config,old.config);
+  assert.deepEqual(old.presets[3].config,old.config);
   assert.deepEqual(old.session.plan,oldPlan);
   old.presets=[];migratePresets(old);assert.deepEqual(old.presets,[]);
+});
+
+test("upgrading a six-practice library adds Deep Breath once and keeps the selected copy", () => {
+  const state = initial();
+  state.snapshots = true;
+  state.presets.pop();
+  delete state.deepBreath;
+  state.config = guidedDefault("one-at-a-time");
+  state.editing = state.config.guided;
+  state.session = {status:"paused", plan:plan(state.config)};
+  const before = clone(state);
+  migratePresets(state);
+  const starter = state.presets.at(-1);
+  assert.equal(starter.name, "Deep Breath");
+  assert.equal(starter.config.guided, "deep-breath");
+  assert.equal(voice(starter.config), "glen");
+  assert.equal(withVoice(starter.config,"henry"), starter.config);
+  assert.deepEqual(withType(initial().config,"deep-breath"),starter.config);
+  starter.name = "Morning";
+  migratePresets(state);
+  assert.equal(state.presets.pop().name,"Morning");
+  migratePresets(state);
+  assert.deepEqual(state, {...before,deepBreath:true});
+});
+
+test("Deep Breath preserves the approved cues and comparison across personalized sessions", () => {
+  const config = guidedDefault("deep-breath");
+  const base = plan(config);
+  const starts = [0,6,18,23,31,45,95,110,160,178,228,244,292,320,332,343,362,381,420,436,473,483,522,530,542,586,593,597];
+  assert.equal(base.frames,600*RATE);
+  assert.equal(duration(config),600);
+  assert.deepEqual(base.spans.map(s=>Math.round(s.start/RATE)),starts);
+  assert.deepEqual(guidance(config),{min:7,full:11,count:11,positions:[4,7,8,9]});
+  assert.throws(()=>plan(config,Math.random,"b".repeat(11)));
+  assert.deepEqual(config.cues,{start:[{sound:"double"}],interval:[],end:[{sound:"double"}]});
+  for (const pause of [0,1,config.pause,300]) {
+    for (let mask=0; mask<16; mask++) {
+      const omitted = [4,7,8,9].filter((_,i)=>mask & (1<<i));
+      const session = plan({...config,pause,sections:11-omitted.length},Math.random,{...base.choices,omitted});
+      const byTime = second => session.spans.find(s=>s.clip.endsWith("/"+String(second).padStart(3,"0")));
+      assert.equal(byTime(18).start-byTime(6).start-byTime(6).frames,7*RATE);
+      assert.equal(byTime(18).start,18*RATE);
+      assert.equal(byTime(23).start,byTime(18).start+byTime(18).frames);
+      assert.equal(Math.floor(byTime(23).start/RATE),23);
+      assert.equal(byTime(320).start-byTime(292).start-byTime(292).frames,20*RATE);
+      assert.equal(byTime(343).start-byTime(320).start,23*RATE);
+      assert.deepEqual(session.spans.slice(-3).map(s=>s.clip),base.spans.slice(-3).map(s=>s.clip));
+      assert.equal(session.frames,byTime(597).start+byTime(597).frames);
+    }
+  }
+});
+
+test("Deep Breath exports the chosen WAV with both bells, complete phrases and quiet comparisons", async t => {
+  const load = path => Uint8Array.from(readFileSync(path)).buffer;
+  t.mock.method(globalThis,"fetch",async path=>new Response(load(path)));
+  const source = clip => new Uint8Array(pcm(load(new URL("../audio/"+clip+".wav",import.meta.url))));
+  const bell = source("completion");
+  const boundary = 2*bell.byteLength;
+  const config = guidedDefault("deep-breath");
+  for (const c of [config,{...config,sections:7,pause:1}]) {
+    const timeline = plan(c);
+    const wav = await (await exportAudio(c,{},timeline)).arrayBuffer();
+    assert.equal(new DataView(wav).getUint32(24,true),RATE);
+    const audio = new Uint8Array(pcm(wav));
+    assert.equal(audio.length,2*boundary+2*timeline.frames);
+    assert.deepEqual(audio.subarray(0,boundary),audio.subarray(-boundary));
+    assert.ok(audio.subarray(0,boundary).some(Boolean));
+    const body = audio.subarray(boundary,-boundary);
+    let end = 0;
+    for (const {start,clip,frames} of timeline.spans) {
+      assert.ok(body.subarray(end,2*start).every(x=>x===0),clip);
+      end = 2*(start+frames);
+      assert.deepEqual(body.subarray(2*start,end),source(clip),clip);
+    }
+    assert.equal(end,body.length);
+  }
 });

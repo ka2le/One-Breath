@@ -6,9 +6,13 @@ Run the static companion with Node 24 from this directory using `npm start`, the
 
 The selected name opens a list of snapshots. Select one to stop playback and load its settings. Changes to the clock or cues become a custom setup. Use Save as new preset for a separate copy. The pen renames or deletes a preset. Undo restores the latest deletion. Older saved versions and distinct working copies are kept during the upgrade.
 
-Tap the clock to switch between Chimes, Breath, Body Scan, Vision, Sound, Split attention and One at a Time. Glen guides all six practices in English. Breath and Body Scan also offer Henry. Play varies compatible sections. Resume and restored checkpoints preserve the selected route. Glen's default is exactly ten minutes, or fourteen for Body Scan. The average pause control adjusts the distribution of quiet time. Less guidance keeps the required passages and uses a short closing. A minute shortcut restores all sections. While paused, return to the original settings before leaving the clock to keep your place.
+Tap the clock to switch between Chimes, Breath, Body Scan, Vision, Sound, Split attention, One at a Time and Deep Breath. Glen guides all seven practices in English. Breath and Body Scan also offer Henry. Play varies compatible sections. Resume and restored checkpoints preserve the selected route. Glen's default is exactly ten minutes, or fourteen for Body Scan. The average pause control adjusts the distribution of quiet time. Less guidance keeps the required passages and uses a short closing. A minute shortcut restores all sections. While paused, return to the original settings before leaving the clock to keep your place.
+
+Deep Breath has one web reading. Glen cues both inhales in a single phrase at 0:18 and the slow exhale at 0:23. The first seven seconds of quiet and the twenty-second comparison midway stay fixed when the pause slider moves. At full guidance and the default duration, the comparison runs from 5:00 to 5:20. Reducing guidance keeps the introduction, chest comparison, return to deep breaths and closing.
 
 Download the complete WAV from the clock. Guided downloads include both Double cues. Timer downloads include the current chime rotation and leave vibrations silent. A cue list can include repeated sounds and vibrations. Each event advances by one entry. Use a grip to drag, move by keyboard, or transfer an entry between sections. Preview leaves the queue in place. Undo restores a removed step before another edit or dismissal. Turning off intervals preserves that list.
+
+The Deep Breath WAV files in `audio/deep-breath` are named for their cue times in seconds. Seven match the Android recordings, and 21 use the revised web script. `tools/import-studio.py` measures the complete 44.1 kHz mono phrases, verifies reused recordings against the Android hashes, and rebuilds the catalogue and provenance manifest. Playback and WAV download use the same timeline.
 
 ## History and settings
 

@@ -1,5 +1,5 @@
 {
-  "source": "Approved One Breath Android runtime assets, December 2026",
+  "source": "One Breath runtime recordings and the revised Deep Breath web reading",
   "processing": "Unchanged copies. Existing approved pace and gain. Added timeline gaps are digital silence.",
   "files": [
     {
@@ -2879,6 +2879,174 @@
       "sha256": "da5ccb45b753635282d216ec47fe68b0e01de280441b6eaaa8760786220e6efd",
       "frames": 70560,
       "source": "app/src/main/assets/studio/wood_b.wav"
+    },
+    {
+      "path": "audio/deep-breath/000.wav",
+      "sha256": "fba1fea412e865e0278352fabf3c596d5673b9ed5e97bdf5ac31003de5bf0034",
+      "frames": 208896,
+      "source": "app/src/main/assets/studio/deep-breath-b-D01-1.wav"
+    },
+    {
+      "path": "audio/deep-breath/006.wav",
+      "sha256": "80720da2bf4fa4fbdb2f3e1e46af1243f5aa2199981c6e5579ac0ea090473f38",
+      "frames": 217088,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/018.wav",
+      "sha256": "160f4a5ad6293330b381eaae4368e4c0395d7a7cb0184fa02de2cd7b05f1f8e4",
+      "frames": 239616,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/023.wav",
+      "sha256": "388add894bcc460174cadb06e2588e5b27b6bc7457f48abe8d5e5bb9aa97e13c",
+      "frames": 108544,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/031.wav",
+      "sha256": "9ec2b84ba5757d99d22fa99405807cf3a11ba1b9a7e5b2b30e6c5f95bdb70bf0",
+      "frames": 419840,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/045.wav",
+      "sha256": "96e2c8011346ca74bb407f08c789a581f713c19677c2ad6420ef4c812ee798b4",
+      "frames": 241664,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/095.wav",
+      "sha256": "d39702acafb66c10688544172ac707fcfa1646aa8f38ee708c9c0d41605c36e0",
+      "frames": 391168,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/110.wav",
+      "sha256": "162749b8b635cfe7b6e85d2891b081bf2419cdb36d358be44de9b20d474a6d2d",
+      "frames": 194560,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/160.wav",
+      "sha256": "c93a888f4753c094e84c6c712f5bb95fe21da77b0ead8b9a3780925804a981bf",
+      "frames": 458752,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/178.wav",
+      "sha256": "b75120a638b77c018277882b0e5743cbf4a2fa12e3c5e2c6f6d76c5cd82767e6",
+      "frames": 184320,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/228.wav",
+      "sha256": "d05e62c9c29a1a548f64b0e2920541886a1ce92693e89cadd256ccc7bf71ed67",
+      "frames": 382976,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/244.wav",
+      "sha256": "080d85a2c862786c15d2aa424497673d5691b18b2533705a2c547912f169fb9a",
+      "frames": 311296,
+      "source": "app/src/main/assets/studio/deep-breath-a-D05-2.wav"
+    },
+    {
+      "path": "audio/deep-breath/292.wav",
+      "sha256": "adde00a682a37ef3c289c66d280a47dbae0f0f066e77f0c6fa661bdcd425e7b6",
+      "frames": 372736,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/320.wav",
+      "sha256": "d703904680326608c761cba36cb117a6a1da6a5c1ee8d87e91d395a879a266b0",
+      "frames": 450560,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/332.wav",
+      "sha256": "2ee52a17a0d4c4ae5ce30db31fae7e8727c87de913dfe5887174a877cab60c1b",
+      "frames": 124928,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/343.wav",
+      "sha256": "e37d1d080ed7b29e7714159eeba5776ab7cf98f9ef4ba100034f3d9385390dde",
+      "frames": 131072,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/362.wav",
+      "sha256": "f18a0a2c6d37c2b53e54c6161e7ea262f15e1ca14ab08f11d7c6d038343ad812",
+      "frames": 454656,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/381.wav",
+      "sha256": "3d42b40801fd29c2e5fe1d0fc9b8471addf5ef94e2207e6cb8b469b1db1c7c8d",
+      "frames": 219136,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/420.wav",
+      "sha256": "e523b8951f5b9805693594f630c825c579e3bf42724c5d01fd05be6724d29cfb",
+      "frames": 518144,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/436.wav",
+      "sha256": "1ce5d7cdcabbb81d623ddd1e0e7e72e5ea507f029c84a61005c8c8fa97483a8d",
+      "frames": 219136,
+      "source": "app/src/main/assets/studio/deep-breath-a-D08-2.wav"
+    },
+    {
+      "path": "audio/deep-breath/473.wav",
+      "sha256": "ec04d0f6acd9719a2aa1eb5303a8cedb4e88e643bec4bdb1694a6ac36035d34c",
+      "frames": 315392,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/483.wav",
+      "sha256": "a2448f1f24663b2c3bf4ed2896fbfc62b0d8991f66df7f17189e0f3d183da62e",
+      "frames": 110592,
+      "source": "app/src/main/assets/studio/deep-breath-b-D09-2.wav"
+    },
+    {
+      "path": "audio/deep-breath/522.wav",
+      "sha256": "c1a38e9a00e02ad460018f9739a6311a50cbbbd4b6e8cb09d0926831bd985060",
+      "frames": 190464,
+      "source": "app/src/main/assets/studio/deep-breath-b-D10-1.wav"
+    },
+    {
+      "path": "audio/deep-breath/530.wav",
+      "sha256": "08fff7bcf42b2d2cb7af328126361ee7a292ba8c5dfe2d898ea81ea4b9e1740a",
+      "frames": 368640,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/542.wav",
+      "sha256": "129ac5991654f82b3caa1383875d3b180ef22465711ddef0d79c952354e350b5",
+      "frames": 335872,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/586.wav",
+      "sha256": "574e938bd3805ae9100d5575c366af058f69c90274ef56628bb3d644afc1e32c",
+      "frames": 141312,
+      "source": "Deep Breath web recording"
+    },
+    {
+      "path": "audio/deep-breath/593.wav",
+      "sha256": "00060ee1667765cfef2babace41ac0cc8486e3eee9e2b95cf0eb8257c90543fc",
+      "frames": 102400,
+      "source": "app/src/main/assets/studio/deep-breath-a-D11-2.wav"
+    },
+    {
+      "path": "audio/deep-breath/597.wav",
+      "sha256": "a627a155fe4b2d7b5da1dee2ac1f4ab31f4762dace7d48335a8badcaefac2a47",
+      "frames": 131072,
+      "source": "app/src/main/assets/studio/deep-breath-b-D11-3.wav"
     }
   ]
 }

@@ -2780,5 +2780,224 @@ export const routes = {
         }
       ]
     }
+  ],
+  "deep_breath": [
+    {
+      "label": "D01",
+      "quiet": 0,
+      "fixed": 793800,
+      "spans": [
+        {
+          "clip": "deep-breath/000",
+          "start": 0,
+          "frames": 208896
+        },
+        {
+          "clip": "deep-breath/006",
+          "start": 268012,
+          "frames": 217088
+        }
+      ]
+    },
+    {
+      "label": "D02",
+      "quiet": 1963336,
+      "fixed": 1432364,
+      "spans": [
+        {
+          "clip": "deep-breath/018",
+          "start": 0,
+          "frames": 239616
+        },
+        {
+          "clip": "deep-breath/023",
+          "start": 239616,
+          "frames": 108544
+        },
+        {
+          "clip": "deep-breath/031",
+          "start": 573300,
+          "frames": 419840
+        },
+        {
+          "clip": "deep-breath/045",
+          "start": 1190700,
+          "frames": 241664
+        }
+      ]
+    },
+    {
+      "label": "D03",
+      "quiet": 2010440,
+      "fixed": 856060,
+      "spans": [
+        {
+          "clip": "deep-breath/095",
+          "start": 0,
+          "frames": 391168
+        },
+        {
+          "clip": "deep-breath/110",
+          "start": 661500,
+          "frames": 194560
+        }
+      ]
+    },
+    {
+      "label": "D04",
+      "quiet": 2020680,
+      "fixed": 978120,
+      "spans": [
+        {
+          "clip": "deep-breath/160",
+          "start": 0,
+          "frames": 458752
+        },
+        {
+          "clip": "deep-breath/178",
+          "start": 793800,
+          "frames": 184320
+        }
+      ]
+    },
+    {
+      "label": "D05",
+      "quiet": 1785568,
+      "fixed": 1016896,
+      "spans": [
+        {
+          "clip": "deep-breath/228",
+          "start": 0,
+          "frames": 382976
+        },
+        {
+          "clip": "deep-breath/244",
+          "start": 705600,
+          "frames": 311296
+        }
+      ]
+    },
+    {
+      "label": "D06",
+      "quiet": 706828,
+      "fixed": 2400108,
+      "spans": [
+        {
+          "clip": "deep-breath/292",
+          "start": 0,
+          "frames": 372736
+        },
+        {
+          "clip": "deep-breath/320",
+          "start": 1254736,
+          "frames": 450560
+        },
+        {
+          "clip": "deep-breath/332",
+          "start": 1783936,
+          "frames": 124928
+        },
+        {
+          "clip": "deep-breath/343",
+          "start": 2269036,
+          "frames": 131072
+        }
+      ]
+    },
+    {
+      "label": "D07",
+      "quiet": 1500764,
+      "fixed": 1057036,
+      "spans": [
+        {
+          "clip": "deep-breath/362",
+          "start": 0,
+          "frames": 454656
+        },
+        {
+          "clip": "deep-breath/381",
+          "start": 837900,
+          "frames": 219136
+        }
+      ]
+    },
+    {
+      "label": "D08",
+      "quiet": 1412564,
+      "fixed": 924736,
+      "spans": [
+        {
+          "clip": "deep-breath/420",
+          "start": 0,
+          "frames": 518144
+        },
+        {
+          "clip": "deep-breath/436",
+          "start": 705600,
+          "frames": 219136
+        }
+      ]
+    },
+    {
+      "label": "D09",
+      "quiet": 1609308,
+      "fixed": 551592,
+      "spans": [
+        {
+          "clip": "deep-breath/473",
+          "start": 0,
+          "frames": 315392
+        },
+        {
+          "clip": "deep-breath/483",
+          "start": 441000,
+          "frames": 110592
+        }
+      ]
+    },
+    {
+      "label": "D10",
+      "quiet": 1604528,
+      "fixed": 1217872,
+      "spans": [
+        {
+          "clip": "deep-breath/522",
+          "start": 0,
+          "frames": 190464
+        },
+        {
+          "clip": "deep-breath/530",
+          "start": 352800,
+          "frames": 368640
+        },
+        {
+          "clip": "deep-breath/542",
+          "start": 882000,
+          "frames": 335872
+        }
+      ]
+    },
+    {
+      "label": "D11",
+      "quiet": 0,
+      "fixed": 617400,
+      "spans": [
+        {
+          "clip": "deep-breath/586",
+          "start": 0,
+          "frames": 141312
+        },
+        {
+          "clip": "deep-breath/593",
+          "start": 308700,
+          "frames": 102400
+        },
+        {
+          "clip": "deep-breath/597",
+          "start": 486328,
+          "frames": 131072
+        }
+      ]
+    }
   ]
 };

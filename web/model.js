@@ -91,10 +91,12 @@ for (const [id, key, links] of [
   ["sound", "sound", [[2,3], [4,6], [7,9]]],
   ["together", "together", [[3,8]]],
   ["one-at-a-time", "one_at_a_time", [[5,7]]],
+  ["deep-breath", "deep_breath", []],
 ]) {
-  const a = routes[key + "_a"], b = routes[key + "_b"];
+  const a = routes[key + "_a"] ?? routes[key], b = routes[key + "_b"];
   const total = RATE * (id === "body-scan-glen-a" ? 840 : 600);
-  const mean = Math.floor([...a, ...b].reduce((n, s) => n + s.fixed, 0) / 2);
+  const takes = b ? [a, b] : [a];
+  const mean = Math.floor(takes.flat().reduce((n, s) => n + s.fixed, 0) / takes.length);
   const step = (a.length - 1) * RATE;
   const last = a.at(-1), tail = last.fixed - last.spans.at(-1).start - last.spans.at(-1).frames;
   studio.set(id, { a, b, links, total, mean: mean-tail, step, nominal: Math.round((total - mean) / step) });
@@ -110,6 +112,7 @@ function silenceFor({total, step, nominal}, fixed, seconds) {
 const optional = {
   breath: [4,5,6,7], body: [4,5,6,7,10,12,15,16,21,23,24,26],
   vision: [3,5,6,9], sound: [4,6,7,8], together: [2,6,9], "one-at-a-time": [2,3,6,8],
+  "deep-breath": [4,7,8,9],
 };
 export function guidance(c) {
   const full = studio.get(c.guided)?.a.length ?? catalog[c.guided]?.sections.length ?? 0;
@@ -123,7 +126,8 @@ function closing(id, last, short) {
       ["vision","together","one-at-a-time"].includes(id) ? routes.vision_a.at(-1).spans[1] : null;
     const breath = routes.breath_a.at(-1).spans;
     let start = 0;
-    spans = [eyes,breath[0],breath.at(-1)].filter(Boolean).map(part => {
+    const closingParts = id === "deep-breath" ? last.spans : [eyes,breath[0],breath.at(-1)].filter(Boolean);
+    spans = closingParts.map(part => {
       const phrase = {...part,start};
       start += part.frames + RATE;
       return phrase;
@@ -134,11 +138,12 @@ function closing(id, last, short) {
 function studioPlan({guided, pause}, random, choices, omit = null) {
   const data = studio.get(guided);
   if (choices == null) {
-    const picks = data.a.map(() => random() < 0.5 ? "a" : "b");
+    const picks = data.a.map(() => !data.b || random() < 0.5 ? "a" : "b");
     for (const [first, last] of data.links) picks.fill(picks[first-1], first-1, last);
     choices = picks.join("");
   }
   if (typeof choices !== "string" || choices.length !== data.a.length || /[^ab]/.test(choices)
+      || (!data.b && choices.includes("b"))
       || data.links.some(([i,j]) => new Set(choices.slice(i-1, j)).size !== 1))
     throw Error("Invalid guided checkpoint.");
   const sections = [...choices].map((pick, i) => {
@@ -288,7 +293,7 @@ export function duration(c) {
   if (data) return (data.mean + silenceFor(data, data.mean, c.pause)) / RATE;
   return plan(c, () => 0).frames / RATE;
 }
-const additions = {vision: "Vision", sound: "Sound", together: "Split attention", "one-at-a-time":"One at a Time"};
+const additions = {vision: "Vision", sound: "Sound", together: "Split attention", "one-at-a-time":"One at a Time", "deep-breath":"Deep Breath"};
 function addStudioPresets(state) {
   if (!state.studioPresets) {
     for (const [id, name] of Object.entries(additions)) {
@@ -297,11 +302,11 @@ function addStudioPresets(state) {
     }
     state.studioPresets = true;
   }
-  if (!state.oneAtATime) {
-    const id = "one-at-a-time";
+  for (const [flag,id] of [["oneAtATime","one-at-a-time"],["deepBreath","deep-breath"]]) {
+    if (state[flag]) continue;
     if (!state.presets.some(p=>p.id===id))
       state.presets.push({id, name:additions[id], config:guidedDefault(id)});
-    state.oneAtATime = true;
+    state[flag] = true;
   }
   return state;
 }

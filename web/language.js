@@ -5,12 +5,13 @@ export function t(english, swedish) {
 }
 export function displayName(p) {
   if (!p) return t("NEW MEDITATION");
-  const starters = {default:"Default", breath:"Breath", body:"Body Scan", vision:"Vision", sound:"Sound", together:"Split attention", "one-at-a-time":"One at a Time"};
+  const starters = {default:"Default", breath:"Breath", body:"Body Scan", vision:"Vision", sound:"Sound", together:"Split attention", "one-at-a-time":"One at a Time", "deep-breath":"Deep Breath"};
   return starters[p.id] === p.name || p.name === "NEW MEDITATION" ? t(p.name) : p.name;
 }
 const translations = {
   "Split attention": "Delad uppmärksamhet",
   "One at a Time": "En sak i taget",
+  "Deep Breath": "Djupandning",
   "Average pause": "Snittpaus",
   "Amount of guidance": "Mängd guidning",
   "Restore timing": "Återställ tider",

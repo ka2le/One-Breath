@@ -25,6 +25,7 @@ const $ = (s) => document.querySelector(s),
 const practices = {
   chimes:"Chimes", breath:"Breath", body:"Body Scan", vision:"Vision",
   sound:"Sound", together:"Split attention", "one-at-a-time":"One at a Time",
+  "deep-breath":"Deep Breath",
 };
 let state, upcoming = makePreview(), pausedEdit = null, removedCue = null;
 const previewDuration = c => c.guided ? upcoming(c).frames / RATE : duration(c);
@@ -1520,7 +1521,7 @@ function validate(s) {
       c.minutes > 180 ||
       !Number.isInteger(c.interval) ||
       !intervals(c.minutes).includes(c.interval) ||
-      !["guided-meditation", "body-scan", "breath-glen-a", "body-scan-glen-a", "body-scan-current", "vision", "sound", "together", "one-at-a-time", null].includes(c.guided)
+      (![null, "guided-meditation", "body-scan", "body-scan-current"].includes(c.guided) && !isStudio(c.guided))
     )
       throw Error("Invalid meditation settings.");
     if (
@@ -1688,8 +1689,8 @@ function renderHelp(body) {
       "Tryck på klockan för att ändra övning eller spara en WAV-fil med pauser och signaler. Vibrationssteg är tysta i filen. Ångra dina ändringar innan du lämnar klockan för att behålla det pausade passet.");
     paragraph("Tap the name at the top to load a preset. Loading stops the session and replaces your edits. Save as new preset keeps a separate copy. Use the pen to rename or delete.",
       "Tryck på namnet högst upp för att ladda ett förval. Det stoppar passet och ersätter dina ändringar. Spara som nytt förval skapar en egen kopia. Använd pennan för att byta namn eller ta bort.");
-    paragraph("Glen guides all six practices in English. Breath and Body Scan also offer Henry. Play varies the recording and Resume keeps your mix. Less guidance keeps the core sections and shortens the ending. A minute shortcut restores all sections.",
-      "Glen leder alla sex övningarna på engelska. Andning och Kroppsskanning finns även med Henry. Formuleringarna varieras medan Återuppta behåller inspelningen. Mindre guidning behåller kärnavsnitten och förkortar avslutningen. Minutknapparna återställer alla avsnitt.");
+    paragraph("Glen guides all seven practices in English. Breath and Body Scan also offer Henry. Deep Breath uses two inhales and one slow exhale. Resume keeps your mix. Less guidance keeps the core sections and shortens the ending. A minute shortcut restores all sections.",
+      "Glen leder alla sju övningarna på engelska. Andning och Kroppsskanning finns även med Henry. Djupandning har två inandningar och en långsam utandning. Återuppta behåller inspelningen. Mindre guidning behåller kärnavsnitten och förkortar avslutningen. Minutknapparna återställer alla avsnitt.");
   }
   if (sheetType === "info") {
     paragraph("Chimes rotate one sound or vibration at a time in each list. Drag a grip or tap it to move a cue. Repeat an entry to hear it more often. Empty lists are silent. Guided practices use Double at the start and end.",

@@ -1,3 +1,9 @@
+# Deep Breath web verification · 2 January 2027
+
+The revised 28-phrase reading combines seven unchanged Android clips with 21 new web recordings. The opening double inhale starts at 0:18 and runs directly into the exhale at 0:23.433. The first seven seconds of quiet and the midpoint comparison from 5:00 to 5:20 are exact digital silence. The default narration ends on the last sample at 10:00. Double cues fall outside that duration.
+
+All 19 Node checks passed, including 512 asset hashes, all 16 combinations of optional sections at four pause settings, starter migration, restored plans and full and shortened WAV samples. In isolated Chromium with output muted, the downloaded ten-minute practice contained 26,460,000 narration frames. A seven-section practice with a one-second pause contained 8,444,684. Both matched their complete source phrases, silent gaps and boundary cues. Playback advanced, paused, reloaded and resumed the same plan. The clock kept its controls across compact portrait, landscape and desktop layouts. No Android app files were changed.
+
 # Browser verification · 1 January 2027
 
 Compared the browser companion with the Android 0.3.4 source. Matched six practices, optional passages, linked variants, shortened endings, snapshot migration, clock controls, WAV downloads, history corrections and reminder recovery.
